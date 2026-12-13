@@ -207,6 +207,39 @@ async function api(url, options = {}) {
   return data;
 }
 
+/**
+ * Download a file from the API (CSV, Excel, XML). Uses fetch instead of navigating to the URL, so it
+ * works both on the counter server and in the browser-only build (GitHub Pages).
+ */
+async function downloadFile(url) {
+  try {
+    const token = getAuthToken();
+    const res = await fetch(url, { headers: token ? { "X-Auth-Token": token } : {} });
+    if (!res.ok) {
+      let msg = "Không tải được file.";
+      try {
+        msg = (await res.json()).error || msg;
+      } catch (e) {
+        /* not JSON */
+      }
+      throw new Error(msg);
+    }
+    const disposition = res.headers.get("Content-Disposition") || "";
+    const match = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+    const name = match ? decodeURIComponent(match[1]) : url.split("?")[0].split("/").pop() || "tai-ve";
+    const blobUrl = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = blobUrl;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
 function openModal(id) {
   document.getElementById(id).hidden = false;
 }
@@ -1899,8 +1932,7 @@ function setInvSubTab(sub) {
 }
 
 function downloadOpeningStockTemplate(includeExisting = false) {
-  const tok = getAuthToken();
-  window.location.href = `/api/imports/opening-stock/template?existing=${includeExisting ? 1 : 0}&token=${encodeURIComponent(tok)}`;
+  downloadFile(`/api/imports/opening-stock/template?existing=${includeExisting ? 1 : 0}`);
 }
 
 function clearOpeningStockPreview() {
@@ -4425,8 +4457,7 @@ function renderReportStaffOrders() {
 function exportCsv(type) {
   const start = document.getElementById("rep-start").value;
   const end = document.getElementById("rep-end").value;
-  const tok = getAuthToken();
-  window.location.href = `/api/reports/export?type=${type}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&token=${encodeURIComponent(tok)}`;
+  downloadFile(`/api/reports/export?type=${type}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
 }
 
 /* ============================================================================
@@ -5441,8 +5472,7 @@ async function payAllPayroll() {
 
 function exportPayrollCsv() {
   const month = document.getElementById("pay-month")?.value || new Date().toISOString().slice(0, 7);
-  const tok = getAuthToken();
-  window.location.href = `/api/payroll/export?month=${encodeURIComponent(month)}&token=${encodeURIComponent(tok)}`;
+  downloadFile(`/api/payroll/export?month=${encodeURIComponent(month)}`);
 }
 
 /* ============================================================================
