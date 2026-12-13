@@ -1,0 +1,55 @@
+================================================================
+  THƠMCARE — HƯỚNG DẪN CÀI ĐẶT TẠI QUẦY & CẬP NHẬT CODE SAU NÀY
+  Nhà Thuốc Nguyễn Bàng · Chủ nhà thuốc: Trần Thơm
+================================================================
+
+PHẦN 1: CÀI LẦN ĐẦU TRÊN MÁY TÍNH TẠI QUẦY NHÀ THUỐC
+----------------------------------------------------------------
+1. Chuẩn bị trên máy tính ở quầy:
+   - Cài Python 3.12 (nếu máy quầy chưa có): tải tại https://www.python.org/downloads/
+   - Khi cài NHỚ TÍCH Ô: [x] Add python.exe to PATH.
+
+2. Copy toàn bộ thư mục "pharmacy_manager" từ máy này sang máy ở quầy
+   (ví dụ copy vào D:\ThomCare hoặc C:\ThomCare).
+
+3. Mở cổng Wifi nội bộ (chỉ cần làm 1 LẦN DUY NHẤT nếu Thu Phương hay
+   điện thoại dùng chung Wifi nhà thuốc muốn cùng truy cập):
+   - Nhấp đúp file: Mo_Cong_Wifi_8088.bat -> bấm Yes khi hỏi quyền Admin.
+
+4. Mở phần mềm dùng hằng ngày (1-click):
+   - Nhấp đúp file: Mo_ThomCare.bat
+   - Có thể bấm chuột phải vào Mo_ThomCare.bat -> Send to -> Desktop (create shortcut)
+     để sáng ra nhân viên chỉ việc bấm 1 cái ngoài màn hình Desktop là mở!
+   - Trên máy quầy vào: http://127.0.0.1:8088
+   - Máy khác/điện thoại cùng Wifi vào theo dòng "May khac cung Wifi: http://..."
+     hiện sẵn trên cửa sổ đen.
+   - Chú ý: Giữ cửa sổ đen đang chạy trong suốt ca bán hàng (thu nhỏ xuống khay được).
+
+
+PHẦN 2: NẾU SAU NÀY Ở NHÀ CHỊ NHỜ EM CODE THÊM TÍNH NĂNG MỚI THÌ SAO?
+----------------------------------------------------------------
+HOÀN TOÀN ĐƯỢC CHỊ NHÉ! Dù máy ở nhà dùng Wifi khác và máy ở quầy dùng Wifi khác,
+chỉ cần nhớ 1 NGUYÊN TẮC VÀNG:
+
+   * CODE (app.py, db.py, services.py, excel_io.py, static/...) -> ĐƯỢC CHÉP ĐÈ
+   * DỮ LIỆU BÁN HÀNG (duy nhất 1 file "pharmacy.db")          -> TUYỆT ĐỐI GIỮ LẠI Ở QUẦY!
+
+Các bước nâng cấp code cực nhanh & không bao giờ mất dữ liệu quầy:
+- Bước 1 (Tại máy ở nhà, sau khi em code xong):
+  Chạy file: Dong_Goi_Cap_Nhat_Code.bat
+  -> Máy tạo ra file "ThomCare_Cap_Nhat_Code.zip" (CHỈ chứa code mới, KHÔNG dính pharmacy.db).
+  -> Chị gửi file .zip này qua Zalo hoặc chép vào USB mang ra quầy.
+
+- Bước 2 (Tại máy ở quầy trước khi cập nhật):
+  Tắt cửa sổ ThơmCare đang chạy, sau đó nhấp đúp: Sao_Luu_Du_Lieu.bat
+  -> Hệ thống tạo ngay bản sao lưu "backups\pharmacy_YYYYMMDD_HHMMSS.db" cho an toàn 100%.
+
+- Bước 3 (Giải nén cập nhật):
+  Giải nén "ThomCare_Cap_Nhat_Code.zip" đè thẳng vào thư mục ThơmCare trên máy quầy
+  (chọn Replace / Ghi đè). Vì file zip không có pharmacy.db nên toàn bộ thuốc,
+  tồn kho, hóa đơn, công nợ, chấm công, lương tại quầy được GIỮ NGUYÊN 100%.
+
+- Bước 4:
+  Nhấp đúp Mo_ThomCare.bat -> db.py tự động nâng cấp cấu trúc database (nếu có bảng/cột mới)
+  và chạy ngay tính năng mới!
+================================================================

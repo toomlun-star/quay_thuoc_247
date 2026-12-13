@@ -1,0 +1,2790 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ThơmCare — Quản Lý Nhà Thuốc Nguyễn Bàng</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand" title="ThơmCare — Phần mềm Quản lý Nhà thuốc Nguyễn Bàng">
+        <div class="brand-logo">✚</div>
+        <span class="brand-name-mini">ThơmCare</span>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-tab="overview">
+          <span class="nav-icon">🏠</span>
+          <span>Tổng quan</span>
+        </button>
+        <button class="nav-item" data-tab="pos">
+          <span class="nav-icon">🛍️</span>
+          <span>Bán hàng</span>
+        </button>
+        <button class="nav-item" data-tab="inventory">
+          <span class="nav-icon">📦</span>
+          <span>Nhập &amp; Kho</span>
+          <span class="nav-badge warn" id="badge-inv-alert" hidden>0</span>
+        </button>
+        <button class="nav-item" data-tab="reports" id="nav-btn-reports">
+          <span class="nav-icon">📊</span>
+          <span>Báo cáo</span>
+        </button>
+        <button class="nav-item" data-tab="analytics" id="nav-btn-analytics">
+          <span class="nav-icon">📈</span>
+          <span>Phân tích</span>
+        </button>
+        <button class="nav-item" data-tab="crm">
+          <span class="nav-icon">💌</span>
+          <span>CSKH</span>
+          <span class="nav-badge info" id="badge-crm-pending" hidden>0</span>
+        </button>
+        <button class="nav-item" data-tab="finance" id="nav-btn-finance">
+          <span class="nav-icon">💰</span>
+          <span>Thu chi</span>
+          <span class="nav-badge warn" id="badge-debt-alert" hidden>0</span>
+        </button>
+        <button class="nav-item" data-tab="settings" id="nav-btn-settings" hidden>
+          <span class="nav-icon">⚙️</span>
+          <span>Phân quyền</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="staff-card" id="sidebar-staff-btn" onclick="openShiftAccountModal()" title="Tài khoản đang trực · Bấm để Đổi ca / Đổi PIN">
+          <div class="staff-avatar" id="sidebar-staff-avatar">DS</div>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu">☰</button>
+          <div>
+            <h1 class="page-title" id="page-title">Tổng quan hoạt động</h1>
+            <p class="page-subtitle" id="page-subtitle">Theo dõi doanh thu, tồn kho GPP và lịch chăm sóc khách hàng hôm nay</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="topbar-user-pill" onclick="openShiftAccountModal()" title="Đổi ca / Đổi PIN / Khóa màn hình">
+            <span id="topbar-user-label">🔒 Chưa đăng nhập</span>
+            <span class="muted">· Đổi ca</span>
+          </button>
+          <div class="live-clock" id="live-clock">--:--</div>
+          <button class="btn btn-primary btn-sm" onclick="switchTab('pos')">+ Bán hàng nhanh</button>
+        </div>
+      </header>
+
+      <main class="content-wrap">
+        <!-- TAB 0: OVERVIEW -->
+        <section class="tab-panel active" id="tab-overview">
+          <div class="kpi-grid">
+            <div class="kpi-card accent-teal">
+              <div class="kpi-label">Doanh thu hôm nay</div>
+              <div class="kpi-value" id="ov-revenue">0 ₫</div>
+              <div class="kpi-sub" id="ov-orders">0 hóa đơn hoàn thành</div>
+            </div>
+            <div class="kpi-card accent-emerald">
+              <div class="kpi-label">Lợi nhuận gộp hôm nay</div>
+              <div class="kpi-value" id="ov-profit">0 ₫</div>
+              <div class="kpi-sub">Tính chính xác theo giá vốn lô FEFO</div>
+            </div>
+            <div class="kpi-card accent-amber">
+              <div class="kpi-label">Cảnh báo kho &amp; HSD</div>
+              <div class="kpi-value" id="ov-alerts">0</div>
+              <div class="kpi-sub" id="ov-alerts-sub">0 sắp hết hạn · 0 dưới định mức</div>
+            </div>
+            <div class="kpi-card accent-blue">
+              <div class="kpi-label">CSKH tự động chờ gửi</div>
+              <div class="kpi-value" id="ov-crm">0</div>
+              <div class="kpi-sub"><a href="#" onclick="switchTab('crm');return false;">Mở hàng đợi chăm sóc →</a></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 id="ov-chart-title">📈 Doanh thu từng ngày trong tháng</h3>
+                <div class="muted" id="ov-month-summary">Đang tải dữ liệu doanh thu...</div>
+              </div>
+              <div class="row-gap wrap">
+                <button type="button" class="btn btn-primary btn-xs" id="ov-mode-daily" onclick="setOverviewChartMode('daily')">Doanh thu từng ngày</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="ov-mode-monthly" onclick="setOverviewChartMode('monthly')">Doanh thu từng tháng</button>
+              </div>
+            </div>
+            <div id="ov-month-chart" style="min-height:245px;"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>⚠️ Thuốc sắp hết hạn (≤ 60 ngày)</h3>
+                <button class="btn btn-ghost btn-xs" onclick="switchTab('inventory')">Xem kho →</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Thuốc</th>
+                      <th>Số lô</th>
+                      <th>HSD</th>
+                      <th class="num">Tồn</th>
+                      <th>Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ov-expiring-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>📉 Thuốc dưới định mức tồn tối thiểu</h3>
+                <button class="btn btn-ghost btn-xs" onclick="switchTab('inventory')">Nhập thêm →</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã</th>
+                      <th>Tên thuốc</th>
+                      <th class="num">Tồn</th>
+                      <th class="num">Định mức</th>
+                      <th>Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ov-lowstock-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>🧾 Hóa đơn bán gần nhất</h3>
+              <button class="btn btn-ghost btn-xs" onclick="switchTab('pos'); setPosSubTab('history')">Xem tất cả →</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Mã HĐ</th>
+                    <th>Thời gian</th>
+                    <th>Khách hàng</th>
+                    <th>Thanh toán</th>
+                    <th class="num">SL</th>
+                    <th class="num">Tổng tiền</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="ov-recent-orders"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 1: POS / BÁN HÀNG -->
+        <section class="tab-panel" id="tab-pos">
+          <div class="row-gap wrap" style="justify-content:flex-start;align-items:center;gap:14px;margin-bottom:10px;">
+            <div class="subtabs" style="margin-bottom:0;">
+              <button class="subtab active" data-pos-sub="counter" onclick="setPosSubTab('counter')">Quầy bán hàng (POS)</button>
+              <button class="subtab" data-pos-sub="history" onclick="setPosSubTab('history')">Lịch sử hóa đơn</button>
+            </div>
+            <div class="pos-order-tabs-bar" id="pos-order-tabs-wrap">
+              <div class="pos-order-tabs" id="pos-order-tabs"></div>
+              <button type="button" class="pos-add-order-btn" onclick="addPosOrderTab()" title="Mở thêm đơn hàng song song (+)">+ Đơn mới</button>
+            </div>
+          </div>
+
+          <div id="pos-sub-counter" class="pos-layout">
+            <!-- Left: Minimal Search Bar + Order Table / Empty Cart Illustration -->
+            <div class="card pos-left-col pos-main-card">
+              <div class="pos-top-toolbar">
+                <div class="pos-search-wrap">
+                  <span class="pos-search-icon">🔍</span>
+                  <input type="text" id="pos-search" class="pos-search-input" autocomplete="off"
+                         placeholder="Tìm kiếm thuốc theo tên, hoạt chất, mã vạch (F3)..."
+                         oninput="onPosSearchInput()" onfocus="onPosSearchInput()" onkeydown="onPosSearchKeyDown(event)" />
+                  <span class="pos-scan-hint" title="Quét mã vạch và nhấn Enter">⛶</span>
+                  <div id="pos-search-dropdown" class="pos-dropdown" hidden></div>
+                </div>
+
+                <div class="pos-toolbar-actions">
+                  <button type="button" class="pos-tool-link" id="pos-consult-btn" onclick="togglePosConsultMode()" title="Bật/tắt ô nhập liều dùng tư vấn (F7)">
+                    💊 Tư vấn bán hàng (F7)
+                  </button>
+                  <label class="pos-switch-wrap" title="Mỗi lần thêm tạo 1 dòng riêng">
+                    <input type="checkbox" id="pos-split-line" />
+                    <span class="pos-switch-slider"></span>
+                    <span>Tách dòng</span>
+                  </label>
+                  <button type="button" class="btn btn-secondary btn-xs" id="pos-toggle-catalog-btn" onclick="togglePosQuickCatalog()">
+                    📋 Danh mục
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-xs" onclick="clearCart()" title="Xóa trắng đơn hiện tại">Làm mới</button>
+                </div>
+              </div>
+
+              <div id="pos-quick-catalog" hidden style="margin-bottom:12px;padding:12px;background:#f8fafc;border:1px solid var(--border);border-radius:10px;">
+                <div class="row-gap" style="margin-bottom:10px;justify-content:space-between;">
+                  <strong style="font-size:13px;">Chọn nhanh từ danh mục</strong>
+                  <select id="pos-cat-filter" class="input select-sm" onchange="renderPosCatalog()">
+                    <option value="">Tất cả nhóm</option>
+                  </select>
+                </div>
+                <div class="pos-product-grid" id="pos-product-grid"></div>
+              </div>
+
+              <div class="pos-order-body" id="pos-cart-items"></div>
+            </div>
+
+            <!-- Right: Customer Lookup, Summary, Discount, Points, Payment -->
+            <div class="card pos-cart pos-right-card">
+              <div>
+                <div class="pos-cust-bar">
+                  <div class="pos-cust-input-wrap">
+                    <input type="text" id="pos-cust-search" class="pos-cust-input" autocomplete="off"
+                           placeholder="SĐT, Mã/Tên khách hàng (F4)"
+                           oninput="onPosCustSearchInput()" onfocus="onPosCustSearchInput()" />
+                    <button type="button" class="pos-cust-add-btn" onclick="openModal('modal-customer')" title="Thêm khách hàng mới">+</button>
+                    <div id="pos-cust-dropdown" class="pos-dropdown" hidden></div>
+                  </div>
+                  <button type="button" class="pos-gift-btn" onclick="focusPointsInput()" title="Điểm tích lũy & đổi điểm">🎁</button>
+                </div>
+                <input type="hidden" id="pos-customer-select" value="" />
+                <div class="cust-meta" id="pos-cust-meta" hidden></div>
+
+                <div class="pos-checkout-body">
+                  <div class="pos-pay-head">
+                    <strong>Thanh toán</strong>
+                    <span class="muted" id="pos-live-time">✏️ --/--/----</span>
+                  </div>
+
+                  <div class="pos-kv-row">
+                    <span>Tổng tiền (<span id="pos-cart-count">0</span> hàng hóa)</span>
+                    <strong id="pos-subtotal">0</strong>
+                  </div>
+
+                  <div class="pos-promo-box">
+                    <span class="pos-promo-icon">🎫</span>
+                    <select id="pos-disc-type" class="pos-disc-select" onchange="onPosDiscTypeChange()">
+                      <option value="amount">Giảm VNĐ</option>
+                      <option value="percent">Giảm %</option>
+                    </select>
+                    <input type="text" inputmode="numeric" id="pos-discount" class="pos-promo-input" placeholder="Nhập chiết khấu / ưu đãi" value="0" oninput="onPosDiscInput(this)" />
+                  </div>
+
+                  <div id="pos-points-row" hidden class="pos-kv-row">
+                    <label for="pos-points-use" class="muted">Đổi điểm (1đ = 1.000)</label>
+                    <div class="row-gap">
+                      <input type="number" id="pos-points-use" class="input input-num-sm" style="width:68px;padding:4px 6px;" value="0" min="0" oninput="updateCartTotals()" />
+                      <span class="muted" id="pos-points-disc-txt">-0</span>
+                    </div>
+                  </div>
+
+                  <div class="pos-kv-row" id="pos-earn-row" hidden style="color:var(--emerald);font-size:12.5px;">
+                    <span>Tích điểm (100.000 = 1đ)</span>
+                    <strong id="pos-points-earn">+0 điểm</strong>
+                  </div>
+
+                  <div class="pos-kv-row pos-due-row">
+                    <strong>Còn phải thu</strong>
+                    <strong id="pos-total">0</strong>
+                  </div>
+
+                  <input type="hidden" id="pos-payment" value="Tiền mặt" />
+                  <input type="hidden" id="pos-bank-key" value="mb_hkd" />
+                  <div class="pos-radio-row" id="pos-pay-pills">
+                    <label class="pos-radio-item active" data-pay="Tiền mặt" onclick="selectPosPayment('Tiền mặt')">
+                      <span class="pos-radio-dot"></span><span>Tiền mặt</span>
+                    </label>
+                    <label class="pos-radio-item" data-pay="Chuyển khoản" onclick="selectPosPayment('Chuyển khoản')">
+                      <span class="pos-radio-dot"></span><span>Chuyển khoản</span>
+                    </label>
+                    <label class="pos-radio-item" data-pay="Thẻ" onclick="selectPosPayment('Thẻ')">
+                      <span class="pos-radio-dot"></span><span>Thẻ</span>
+                    </label>
+                  </div>
+                  <div id="pos-bank-box" class="pos-bank-box" hidden>
+                    <div class="pos-bank-tabs">
+                      <button type="button" class="pos-bank-tab active" data-bank-key="mb_hkd" onclick="selectPosBankAccount('mb_hkd')">
+                        <strong>🏢 TK Hộ kinh doanh</strong>
+                        <span>MB · 1230188881984</span>
+                      </button>
+                      <button type="button" class="pos-bank-tab" data-bank-key="vcb_personal" onclick="selectPosBankAccount('vcb_personal')">
+                        <strong>👤 TK Cá nhân</strong>
+                        <span>Vietcombank · 0691000375695</span>
+                      </button>
+                    </div>
+                    <div id="pos-bank-detail" class="pos-bank-card"></div>
+                  </div>
+
+                  <div class="pos-kv-row" style="margin-top:6px;">
+                    <label for="pos-cash-given">Tiền khách đưa</label>
+                    <input type="text" inputmode="numeric" id="pos-cash-given" class="pos-cash-input" value="0" oninput="formatMoneyInput(this); updateCartTotals()" />
+                  </div>
+
+                  <div class="pos-kv-row">
+                    <span id="pos-change-due-label">Tiền thừa trả khách</span>
+                    <strong id="pos-change-due">0</strong>
+                  </div>
+
+                  <label class="checkbox-label" style="font-size:12px;margin-top:2px;">
+                    <input type="checkbox" id="pos-allow-debt" onchange="updateCartTotals()" />
+                    <span>Ghi công nợ nếu khách trả thiếu</span>
+                  </label>
+
+                  <div class="pos-kv-row" style="margin-top:4px;">
+                    <span class="muted">Dược sĩ bán</span>
+                    <select id="pos-staff" class="input input-sm" style="min-width:165px;padding:4px 8px;"></select>
+                  </div>
+
+                  <div class="pos-extra-checks">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="pos-auto-print" checked />
+                      <span>In phiếu tính tiền (F10)</span>
+                    </label>
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="pos-toggle-note" onchange="document.getElementById('pos-extra-note-box').hidden = !this.checked" />
+                      <span>Ghi chú / Mã đơn BS</span>
+                    </label>
+                  </div>
+                  <div id="pos-extra-note-box" hidden style="margin-top:6px;" class="stack-gap">
+                    <input type="text" id="pos-rx-code" class="input" style="padding:6px 9px;font-size:12.5px;" placeholder="Mã đơn bác sĩ (nếu Rx)..." />
+                    <input type="text" id="pos-note" class="input" style="padding:6px 9px;font-size:12.5px;" placeholder="Ghi chú đơn hàng..." />
+                  </div>
+                </div>
+              </div>
+
+              <button class="btn pos-submit-btn" onclick="submitSaleOrder()">
+                Thanh toán (F9)
+              </button>
+            </div>
+          </div>
+
+          <div id="pos-sub-history" hidden>
+            <div class="card">
+              <div class="card-header">
+                <h3>📜 Lịch sử hóa đơn bán hàng</h3>
+                <div class="row-gap wrap">
+                  <input type="text" id="sale-hist-search" class="input" style="width:270px;"
+                         placeholder="Tìm tên khách, SĐT, mã HĐ, tên thuốc..."
+                         onkeydown="if(event.key==='Enter') loadSaleHistory()" />
+                  <input type="date" id="sale-hist-start" class="input input-date" title="Từ ngày" />
+                  <input type="date" id="sale-hist-end" class="input input-date" title="Đến ngày" />
+                  <button class="btn btn-primary btn-sm" onclick="loadSaleHistory()">🔍 Tìm</button>
+                  <button class="btn btn-secondary btn-sm" onclick="resetSaleHistoryFilter()">↻ Tất cả</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã HĐ</th>
+                      <th>Ngày giờ</th>
+                      <th>Khách hàng &amp; SĐT</th>
+                      <th>Thuốc đã mua</th>
+                      <th>Dược sĩ</th>
+                      <th>Thanh toán</th>
+                      <th class="num">Tổng tiền</th>
+                      <th class="num">Lợi nhuận</th>
+                      <th>Trạng thái</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sale-history-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: NHẬP HÀNG & KHO -->
+        <section class="tab-panel" id="tab-inventory">
+          <div class="subtabs">
+            <button class="subtab active" data-inv-sub="stock" onclick="setInvSubTab('stock')">Tồn kho &amp; Lô HSD</button>
+            <button class="subtab" data-inv-sub="reorder" onclick="setInvSubTab('reorder')">🚚 Dự trù thông minh</button>
+            <button class="subtab" data-inv-sub="create-import" onclick="setInvSubTab('create-import')">+ Tạo phiếu nhập hàng</button>
+            <button class="subtab" data-inv-sub="opening-stock" onclick="setInvSubTab('opening-stock')">📊 Nhập tồn đầu kỳ (Excel)</button>
+            <button class="subtab" data-inv-sub="stocktake" onclick="setInvSubTab('stocktake')">📋 Kiểm kê kho</button>
+            <button class="subtab" data-inv-sub="import-history" onclick="setInvSubTab('import-history')">Lịch sử phiếu nhập</button>
+          </div>
+
+          <!-- Stock & Batches -->
+          <div id="inv-sub-stock">
+            <div class="card">
+              <div class="card-header">
+                <h3>💊 Danh mục thuốc &amp; Tồn kho khả dụng</h3>
+                <div class="row-gap wrap">
+                  <input type="text" id="inv-search" class="input input-sm" placeholder="Tìm thuốc / mã vạch / hoạt chất..." oninput="renderInventoryTables()" />
+                  <button class="btn btn-secondary btn-sm" onclick="openBarcodeModal()">🏷️ In tem mã vạch</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-inv-add-med" onclick="openModal('modal-medicine')">+ Thêm thuốc mới</button>
+                  <button class="btn btn-amber btn-sm" id="btn-inv-go-opening" onclick="setInvSubTab('opening-stock')">📊 Đẩy Excel Tồn đầu kỳ</button>
+                  <button class="btn btn-primary btn-sm" id="btn-inv-go-import" onclick="setInvSubTab('create-import')">+ Nhập kho</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã SKU / Mã vạch</th>
+                      <th>Tên thuốc / Hoạt chất</th>
+                      <th>Nhóm</th>
+                      <th>Loại</th>
+                      <th class="num">Tồn hợp lệ</th>
+                      <th class="num">Định mức</th>
+                      <th class="num">Giá nhập</th>
+                      <th class="num">Giá bán</th>
+                      <th>HSD gần nhất</th>
+                      <th>Trạng thái</th>
+                      <th>Tem</th>
+                    </tr>
+                  </thead>
+                  <tbody id="inv-medicines-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>🏷️ Chi tiết từng Lô &amp; Hạn sử dụng (FEFO ưu tiên xuất trước)</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã SKU</th>
+                      <th>Tên thuốc</th>
+                      <th>Số lô</th>
+                      <th>Hạn sử dụng</th>
+                      <th class="num">Còn lại (ngày)</th>
+                      <th class="num">SL ban đầu</th>
+                      <th class="num">SL còn lại</th>
+                      <th class="num">Giá nhập</th>
+                      <th>Cảnh báo HSD</th>
+                      <th>Tem lô</th>
+                    </tr>
+                  </thead>
+                  <tbody id="inv-batches-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Create Import Order -->
+          <div id="inv-sub-create-import" hidden>
+            <div class="card">
+              <div class="card-header">
+                <h3>📥 Lập phiếu nhập hàng nhà cung cấp</h3>
+                <div class="row-gap wrap">
+                  <input type="file" id="imp-vat-xml-file" accept=".xml" onchange="onVatXmlFileSelected(event)" hidden />
+                  <button class="btn btn-primary btn-sm" onclick="document.getElementById('imp-vat-xml-file').click()">📄 Chọn file XML hóa đơn VAT</button>
+                  <button class="btn btn-secondary btn-sm" onclick="loadSampleVatXml()">🧪 Nạp thử hóa đơn VAT mẫu</button>
+                  <a class="btn btn-ghost btn-sm" href="/api/imports/sample-vat-xml?download=1">⬇ Tải XML mẫu</a>
+                  <button class="btn btn-secondary btn-sm" onclick="openModal('modal-supplier')">+ Thêm NCC</button>
+                  <button class="btn btn-secondary btn-sm" onclick="openModal('modal-medicine')">+ Thêm thuốc mới</button>
+                </div>
+              </div>
+
+              <div class="row-gap wrap" style="margin-bottom:12px;padding:10px 12px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;justify-content:space-between;">
+                <span style="font-size:12.5px;color:#115e59;">
+                  💡 <strong>Đẩy tự động từ Hóa đơn điện tử VAT (chuẩn Thông tư 78):</strong> Tải file <code>.xml</code> từ nhà cung cấp (DHG, Traphaco, Zuellig...) để tự điền NCC, số hóa đơn và toàn bộ mặt hàng.
+                </span>
+                <label class="checkbox-label" style="font-size:12.5px;">
+                  <input type="checkbox" id="imp-vat-incl" checked />
+                  <span>Cộng thuế VAT vào giá nhập</span>
+                </label>
+              </div>
+              <div id="imp-reorder-banner" hidden class="row-gap wrap" style="margin-bottom:12px;padding:10px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;justify-content:space-between;">
+                <span id="imp-reorder-banner-txt" style="font-size:13px;color:#1e40af;font-weight:600;"></span>
+                <button type="button" class="btn btn-ghost btn-xs" onclick="clearPendingReorderLink()">Bỏ liên kết</button>
+              </div>
+
+              <div class="form-grid-4">
+                <div>
+                  <label class="field-label">Nhà cung cấp</label>
+                  <select id="imp-supplier" class="input"></select>
+                </div>
+                <div>
+                  <label class="field-label">Số hóa đơn VAT / chứng từ</label>
+                  <div class="row-gap">
+                    <input type="text" id="imp-invoice-no" class="input" placeholder="VD: HD-DHG-8821" />
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="lookupVatInvoice()" title="Đẩy lại dòng thuốc từ số hóa đơn đã nhập trước đó">🔍 Đẩy HĐ</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="field-label">Ngày nhập</label>
+                  <input type="date" id="imp-date" class="input" />
+                </div>
+                <div>
+                  <label class="field-label">Nhân viên nhập</label>
+                  <select id="imp-staff" class="input"></select>
+                </div>
+              </div>
+
+              <div style="margin-top:12px;">
+                <input type="text" id="imp-note" class="input" placeholder="Ghi chú phiếu nhập (kiểm cảm quan, chứng từ GPP...)" />
+              </div>
+
+              <div class="table-wrap" style="margin-top:16px;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="min-width:240px;">Thuốc / Hàng hóa *</th>
+                      <th style="min-width:105px;">Số lô *</th>
+                      <th style="min-width:130px;">Hạn sử dụng *</th>
+                      <th style="min-width:140px;">ĐV nhập</th>
+                      <th style="width:76px;" title="Số lượng đơn vị bán trong 1 đơn vị nhập">Quy đổi</th>
+                      <th style="width:80px;">SL nhập *</th>
+                      <th style="width:115px;">Giá nhập / ĐVN</th>
+                      <th style="width:82px;">CK (%)</th>
+                      <th style="width:88px;">VAT (%)</th>
+                      <th style="width:115px;">Giá bán / ĐVB</th>
+                      <th class="num" style="width:120px;">Thành tiền</th>
+                      <th style="width:42px;"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="imp-rows-body"></tbody>
+                </table>
+              </div>
+
+              <div style="margin-top:14px;padding:12px 14px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;">
+                <div class="import-footer" style="margin-top:0;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="addImportRow()">+ Thêm dòng thuốc</button>
+                  <div style="display:flex;flex-direction:column;gap:8px;min-width:340px;">
+                    <div class="checkout-row" style="margin:0;">
+                      <span>Tạm tính (sau CK dòng &amp; VAT):</span>
+                      <strong id="imp-subtotal-amount">0 ₫</strong>
+                    </div>
+                    <div class="checkout-row" style="margin:0;gap:8px;">
+                      <span>Chiết khấu tổng đơn:</span>
+                      <div class="row-gap">
+                        <select id="imp-order-disc-type" class="input" style="width:78px;padding:5px 7px;" onchange="onOrderDiscTypeChange()">
+                          <option value="amount">VNĐ</option>
+                          <option value="percent">%</option>
+                        </select>
+                        <input type="text" inputmode="numeric" id="imp-order-disc-val" class="input input-num-sm" value="0" oninput="onOrderDiscInput(this)" />
+                        <span class="muted" id="imp-order-disc-preview" style="min-width:78px;text-align:right;">-0 ₫</span>
+                      </div>
+                    </div>
+                    <div class="checkout-row total" style="margin:2px 0 4px;">
+                      <span>Tổng phiếu nhập:</span>
+                      <strong id="imp-grand-total">0 ₫</strong>
+                    </div>
+                    <div class="row-gap" style="justify-content:space-between;margin-bottom:8px;font-size:12.5px;">
+                      <label class="checkbox-label">
+                        <input type="checkbox" id="imp-pay-full" checked onchange="onImpPayFullToggle()" />
+                        <span>Trả đủ 100%</span>
+                      </label>
+                      <div class="row-gap">
+                        <span class="muted">Đã trả NCC:</span>
+                        <input type="text" inputmode="numeric" id="imp-paid-amount" class="input input-num-sm" style="width:120px;" value="0" disabled oninput="formatMoneyInput(this); recalcImportTotals()" />
+                      </div>
+                    </div>
+                    <div class="muted" id="imp-debt-hint" hidden style="text-align:right;color:#b45309;font-size:12px;margin-bottom:8px;">
+                      Ghi nợ NCC: <strong id="imp-debt-preview">0 ₫</strong>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-block" onclick="submitImportOrder()">✔ Lưu phiếu nhập kho</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stocktake -->
+          <div id="inv-sub-stocktake" hidden>
+            <div class="card">
+              <div class="card-header">
+                <h3>📋 Tạo phiếu kiểm kê &amp; Cân bằng tồn kho theo Lô</h3>
+                <div class="row-gap wrap">
+                  <span class="pill-box" id="st-summary-pill">0 lô · 0 lệch · 0 ₫</span>
+                  <button class="btn btn-secondary btn-sm" onclick="initStocktakeSheet()">↻ Tải lại tồn hiện tại</button>
+                </div>
+              </div>
+
+              <div class="form-grid-4">
+                <div>
+                  <label class="field-label">Ngày kiểm kê</label>
+                  <input type="date" id="st-date" class="input" />
+                </div>
+                <div>
+                  <label class="field-label">Người kiểm kê</label>
+                  <select id="st-staff" class="input"></select>
+                </div>
+                <div>
+                  <label class="field-label">Lọc nhanh lô / thuốc</label>
+                  <input type="text" id="st-search" class="input" placeholder="Tìm tên thuốc, số lô..." oninput="renderStocktakeRows()" />
+                </div>
+                <div style="display:flex;align-items:flex-end;">
+                  <label class="checkbox-label" style="padding:8px 0;">
+                    <input type="checkbox" id="st-only-diff" onchange="renderStocktakeRows()" />
+                    <span>Chỉ hiện dòng có chênh lệch</span>
+                  </label>
+                </div>
+              </div>
+
+              <div style="margin-top:10px;">
+                <input type="text" id="st-note" class="input" placeholder="Ghi chú đợt kiểm kê (VD: Kiểm kê định kỳ cuối tháng 11, kiểm tủ thuốc kê đơn...)" />
+              </div>
+
+              <div class="table-wrap" style="margin-top:14px;max-height:420px;overflow-y:auto;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã SKU</th>
+                      <th>Tên thuốc</th>
+                      <th>Số lô &amp; HSD</th>
+                      <th class="num">Tồn sổ sách</th>
+                      <th style="width:120px;">Thực tế đếm *</th>
+                      <th class="num">Chênh lệch</th>
+                      <th class="num">Giá trị lệch</th>
+                      <th style="min-width:170px;">Lý do chênh lệch</th>
+                    </tr>
+                  </thead>
+                  <tbody id="st-rows-body"></tbody>
+                </table>
+              </div>
+
+              <div class="import-footer">
+                <div class="muted">Lưu ý: Nhập số thực tế theo từng lô. Bấm <strong>Hoàn tất &amp; Cân bằng kho</strong> để cập nhật tồn thực tế.</div>
+                <div class="row-gap">
+                  <button class="btn btn-secondary" onclick="submitStocktake(false)">💾 Lưu phiếu nháp</button>
+                  <button class="btn btn-primary" id="btn-st-balance" onclick="submitStocktake(true)">✔ Hoàn tất &amp; Cân bằng kho</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>🗂️ Lịch sử phiếu kiểm kê kho</h3>
+                <button class="btn btn-secondary btn-sm" onclick="loadStocktakeHistory()">↻ Tải lại</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã phiếu</th>
+                      <th>Ngày kiểm</th>
+                      <th>Người kiểm</th>
+                      <th>Ghi chú / Phạm vi</th>
+                      <th class="num">Số lô kiểm</th>
+                      <th class="num">Số lô lệch</th>
+                      <th class="num">Giá trị lệch</th>
+                      <th>Trạng thái</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="st-history-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Import History -->
+          <div id="inv-sub-import-history" hidden>
+            <div class="card">
+              <div class="card-header">
+                <h3>📋 Lịch sử nhập kho</h3>
+                <button class="btn btn-secondary btn-sm" onclick="loadImportHistory()">↻ Tải lại</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã phiếu</th>
+                      <th>Ngày nhập</th>
+                      <th>Nhà cung cấp</th>
+                      <th>Số hóa đơn</th>
+                      <th>Người nhập</th>
+                      <th class="num">Số mặt hàng</th>
+                      <th class="num">Tổng SL</th>
+                      <th class="num">Tổng giá trị</th>
+                      <th>Chi tiết</th>
+                    </tr>
+                  </thead>
+                  <tbody id="imp-history-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Smart Reorder by Supplier & Zalo TDV -->
+          <div id="inv-sub-reorder" hidden>
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>🚚 Dự trù hàng thông minh theo Công ty &amp; Gửi Zalo Trình dược viên</h3>
+                  <div class="muted" style="font-size:12.5px;">Tự động tổng hợp sản phẩm từng nhập từ công ty, lọc mặt hàng đã hết / sắp hết và tạo đơn đặt hàng gửi Zalo TDV.</div>
+                </div>
+                <div class="row-gap wrap">
+                  <button class="btn btn-secondary btn-sm" onclick="loadSmartReorder()">↻ Quét lại tồn kho</button>
+                </div>
+              </div>
+
+              <div class="form-grid-4" style="margin-bottom:12px;">
+                <div>
+                  <label class="field-label">Chọn Công ty / Nhà cung cấp *</label>
+                  <select id="ro-supplier" class="input" onchange="loadSmartReorder()"></select>
+                </div>
+                <div>
+                  <label class="field-label">Chu kỳ tính tốc độ bán</label>
+                  <select id="ro-days" class="input" onchange="loadSmartReorder()">
+                    <option value="14">14 ngày gần nhất</option>
+                    <option value="30" selected>30 ngày gần nhất</option>
+                    <option value="60">60 ngày gần nhất</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Tên Trình dược viên (TDV)</label>
+                  <input type="text" id="ro-rep-name" class="input" placeholder="VD: Anh Tuấn TDV" oninput="renderReorderZaloPreview()" />
+                </div>
+                <div>
+                  <label class="field-label">SĐT Zalo Trình dược viên</label>
+                  <div class="row-gap">
+                    <input type="text" id="ro-rep-phone" class="input" placeholder="VD: 0909..." oninput="renderReorderZaloPreview()" />
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="saveReorderSupplierRep()" title="Lưu tên & SĐT TDV cho công ty này">💾 Lưu</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="kpi-grid" style="margin-bottom:12px;">
+                <div class="kpi-card accent-blue">
+                  <div class="kpi-label">SP từng nhập từ Công ty</div>
+                  <div class="kpi-value" id="ro-stat-total">0</div>
+                </div>
+                <div class="kpi-card accent-amber">
+                  <div class="kpi-label">Hết hàng / Cần nhập thêm</div>
+                  <div class="kpi-value" id="ro-stat-need">0</div>
+                </div>
+                <div class="kpi-card accent-teal">
+                  <div class="kpi-label">Số mặt hàng chọn đặt</div>
+                  <div class="kpi-value" id="ro-stat-selected">0</div>
+                </div>
+                <div class="kpi-card accent-emerald">
+                  <div class="kpi-label">Dự kiến tiền nhập</div>
+                  <div class="kpi-value" id="ro-stat-est">0 ₫</div>
+                </div>
+              </div>
+
+              <div class="row-gap wrap" style="justify-content:space-between;margin-bottom:10px;">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="ro-only-needed" checked onchange="renderSmartReorderTable()" />
+                  <strong>Chỉ hiện mặt hàng đã bán hết / sắp hết cần dự trù</strong>
+                </label>
+                <div class="row-gap">
+                  <button type="button" class="btn btn-ghost btn-xs" onclick="toggleAllReorderRows(true)">✓ Chọn tất cả cần nhập</button>
+                  <button type="button" class="btn btn-ghost btn-xs" onclick="toggleAllReorderRows(false)">Bỏ chọn hết</button>
+                </div>
+              </div>
+
+              <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="width:36px;">Đặt</th>
+                      <th>Tên thuốc &amp; SKU</th>
+                      <th class="num">Tồn / Định mức</th>
+                      <th class="num">Đã bán</th>
+                      <th>Trạng thái</th>
+                      <th style="width:110px;">SL dự trù</th>
+                      <th>ĐVT</th>
+                      <th class="num">Giá nhập cũ</th>
+                      <th class="num">Tạm tính</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ro-rows-body"></tbody>
+                </table>
+              </div>
+
+              <div style="margin-top:14px;">
+                <label class="field-label">📩 Nội dung đơn dự trù gửi Zalo Trình dược viên (tự cập nhật theo dòng đã chọn)</label>
+                <textarea id="ro-zalo-preview" class="rule-msg-preview" style="min-height:110px;background:#f8fafc;"></textarea>
+              </div>
+
+              <div class="import-footer">
+                <div class="muted">Lưu phiếu dự trù để khi hàng về mở lại đối chiếu kiểm hàng &amp; nhập kho.</div>
+                <div class="row-gap wrap">
+                  <button type="button" class="btn btn-secondary" onclick="convertReorderToImport()">📦 Nhập kho luôn</button>
+                  <button type="button" class="btn btn-secondary" onclick="copyReorderZalo()">📋 Copy đơn</button>
+                  <button type="button" class="btn btn-emerald" onclick="saveReorderOrder('pending')">💾 Lưu phiếu dự trù</button>
+                  <button type="button" class="btn btn-primary" onclick="sendReorderZalo()">💬 Lưu &amp; Gửi Zalo TDV</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>🗂️ Lịch sử phiếu dự trù đã lập (Mở lại khi hàng về để kiểm &amp; nhập kho)</h3>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="loadReorderHistory()">↻ Tải lại</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã phiếu</th>
+                      <th>Ngày dự trù</th>
+                      <th>Công ty / TDV</th>
+                      <th>Mặt hàng dự trù</th>
+                      <th class="num">SL mặt hàng</th>
+                      <th class="num">Dự kiến tiền</th>
+                      <th>Trạng thái</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ro-history-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Opening Stock Excel Import -->
+          <div id="inv-sub-opening-stock" hidden>
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>📊 Nhập Tồn Đầu Kỳ từ file Excel (.xlsx / .csv)</h3>
+                  <div class="muted" style="font-size:12.5px;">Đẩy hàng loạt danh mục thuốc, lô, hạn sử dụng, số lượng, giá vốn &amp; giá bán vào kho khi bắt đầu dùng phần mềm — <strong>không ghi phiếu chi tiền vào Sổ quỹ</strong>.</div>
+                </div>
+                <div class="row-gap wrap">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="downloadOpeningStockTemplate(false)">⬇ Tải file Excel mẫu (.xlsx)</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="downloadOpeningStockTemplate(true)">⬇ Xuất kho hiện tại ra Excel</button>
+                </div>
+              </div>
+
+              <div style="padding:10px 12px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;font-size:12.5px;color:#115e59;margin-bottom:14px;line-height:1.55;">
+                <strong>✅ Quy tắc để khớp &amp; chuẩn 100%:</strong>
+                <br />• <strong>Đơn vị bán vs Quy đổi:</strong> Cột <em>Đơn vị bán</em> là đơn vị nhỏ nhất bán cho khách ở quầy (VD: <code>Vỉ</code>, <code>Viên</code>, <code>Gói</code>). Nếu chị kiểm đếm theo <code>Hộp</code> (1 Hộp = 10 Vỉ), ghi <em>Đơn vị nhập</em> = <code>Hộp</code>, <em>Quy đổi</em> = <code>10</code>, <em>Số lượng</em> = số Hộp, <em>Giá vốn</em> = giá vốn 1 Hộp, <em>Giá bán</em> = giá bán 1 Vỉ.
+                <br />• <strong>Nhiều lô / khác hạn dùng:</strong> Cùng 1 thuốc có nhiều HSD thì tách thành từng dòng riêng theo Số lô &amp; HSD để xuất bán đúng chuẩn FEFO.
+                <br />• <strong>Định dạng ngày HSD:</strong> Hỗ trợ <code>DD/MM/YYYY</code> (VD: <code>31/12/2027</code>), <code>YYYY-MM-DD</code>, <code>MM/YYYY</code> (tự tính cuối tháng) hoặc ô Date của Excel.
+              </div>
+
+              <div class="form-grid-4" style="margin-bottom:12px;">
+                <div>
+                  <label class="field-label">Ngày chốt tồn đầu kỳ *</label>
+                  <input type="date" id="op-stock-date" class="input" />
+                </div>
+                <div>
+                  <label class="field-label">Chế độ khớp tồn kho *</label>
+                  <select id="op-stock-mode" class="input">
+                    <option value="add">Cộng thêm các lô mới từ file vào kho</option>
+                    <option value="replace_matched">Ghi đè tồn các thuốc trùng tên/SKU trong file</option>
+                    <option value="reset_all">Chốt mới toàn bộ kho (xóa tồn mẫu cũ về 0 trước khi nạp)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Ghi chú phiếu tồn đầu kỳ</label>
+                  <input type="text" id="op-stock-note" class="input" value="Nhập tồn đầu kỳ từ file Excel" />
+                </div>
+                <div style="display:flex;align-items:flex-end;">
+                  <input type="file" id="op-stock-file" accept=".xlsx,.csv" onchange="onOpeningStockFileSelected(event)" hidden />
+                  <button type="button" class="btn btn-primary btn-block" onclick="document.getElementById('op-stock-file').click()">📂 Chọn file Excel (.xlsx / .csv)</button>
+                </div>
+              </div>
+              <div class="muted" id="op-stock-file-label" style="font-size:12.5px;">Chưa chọn file nào. Chị bấm <strong>Tải file Excel mẫu (.xlsx)</strong> ở góc trên để điền theo đúng cột mẫu rồi chọn file đẩy lên kiểm tra nhé!</div>
+            </div>
+
+            <div class="card" id="op-stock-preview-card" hidden>
+              <div class="card-header">
+                <h3>🔍 Xem trước &amp; Đối chiếu dữ liệu trước khi chốt kho</h3>
+                <button type="button" class="btn btn-ghost btn-xs" onclick="clearOpeningStockPreview()">Xóa bản xem trước</button>
+              </div>
+              <div class="kpi-grid" style="margin-bottom:12px;">
+                <div class="kpi-card accent-blue">
+                  <div class="kpi-label">Số dòng đọc được</div>
+                  <div class="kpi-value" id="op-kpi-total">0</div>
+                  <div class="kpi-sub" id="op-kpi-matched">0 khớp thuốc cũ · 0 thuốc mới</div>
+                </div>
+                <div class="kpi-card accent-emerald">
+                  <div class="kpi-label">Dòng hợp lệ sẵn sàng</div>
+                  <div class="kpi-value" id="op-kpi-valid">0</div>
+                  <div class="kpi-sub" id="op-kpi-errors">0 dòng lỗi cần sửa</div>
+                </div>
+                <div class="kpi-card accent-teal">
+                  <div class="kpi-label">Tổng SL đơn vị bán</div>
+                  <div class="kpi-value" id="op-kpi-qty">0</div>
+                  <div class="kpi-sub">Đã nhân hệ số quy đổi</div>
+                </div>
+                <div class="kpi-card accent-amber">
+                  <div class="kpi-label">Tổng giá trị tồn vốn</div>
+                  <div class="kpi-value" id="op-kpi-val">0 ₫</div>
+                  <div class="kpi-sub">Không trừ tiền Sổ quỹ Thu - Chi</div>
+                </div>
+              </div>
+
+              <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Dòng</th>
+                      <th>Trạng thái</th>
+                      <th>Tên thuốc / SKU</th>
+                      <th>Nhóm · Loại</th>
+                      <th>Số lô &amp; HSD</th>
+                      <th>ĐVT &amp; Quy đổi</th>
+                      <th class="num">SL tồn (ĐVB)</th>
+                      <th class="num">Giá vốn / ĐVB</th>
+                      <th class="num">Giá bán / ĐVB</th>
+                      <th class="num">Thành tiền vốn</th>
+                      <th>Xóa</th>
+                    </tr>
+                  </thead>
+                  <tbody id="op-stock-preview-body"></tbody>
+                </table>
+              </div>
+
+              <div class="import-footer" style="margin-top:14px;">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="op-skip-errors" checked />
+                  <span>Chỉ nhập các dòng hợp lệ (tự bỏ qua dòng đang báo lỗi đỏ)</span>
+                </label>
+                <button type="button" class="btn btn-emerald" id="btn-commit-opening-stock" onclick="commitOpeningStock()">✔ Chốt nhập Tồn đầu kỳ vào kho</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: BÁO CÁO -->
+        <section class="tab-panel" id="tab-reports">
+          <div class="card filter-bar">
+            <div class="row-gap wrap">
+              <div>
+                <label class="field-label">Từ ngày</label>
+                <input type="date" id="rep-start" class="input input-sm" />
+              </div>
+              <div>
+                <label class="field-label">Đến ngày</label>
+                <input type="date" id="rep-end" class="input input-sm" />
+              </div>
+              <div style="align-self:flex-end;" class="row-gap wrap">
+                <button class="btn btn-primary btn-sm" onclick="loadReports()">Xem báo cáo</button>
+                <button class="btn btn-secondary btn-sm" onclick="setReportPreset(7)">7 ngày</button>
+                <button class="btn btn-secondary btn-sm" onclick="setReportPreset(30)">30 ngày</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportCsv('sales')">⬇ CSV Doanh thu</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportCsv('sales_detail')">⬇ CSV Chi tiết bán</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportCsv('imports_detail')">⬇ CSV Nhập &amp; VAT</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportCsv('xnt')">⬇ CSV Xuất-Nhập-Tồn</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportCsv('staff')">⬇ CSV Nhân viên</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportCsv('net_profit')">⬇ CSV Lợi nhuận ròng</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="subtabs">
+            <button class="subtab active" data-rep-sub="summary" onclick="setReportSubTab('summary')">Tổng hợp &amp; Cảnh báo</button>
+            <button class="subtab" data-rep-sub="sales-detail" onclick="setReportSubTab('sales-detail')">💊 Chi tiết Bán hàng</button>
+            <button class="subtab" data-rep-sub="imports-detail" onclick="setReportSubTab('imports-detail')">📥 Chi tiết Nhập &amp; VAT</button>
+            <button class="subtab" data-rep-sub="xnt" onclick="setReportSubTab('xnt')">🔄 Xuất - Nhập - Tồn (XNT)</button>
+            <button class="subtab" data-rep-sub="staff" onclick="setReportSubTab('staff')">👩‍⚕️ Báo cáo Nhân viên</button>
+            <button class="subtab" data-rep-sub="net-profit" onclick="setReportSubTab('net-profit')">💎 Lợi nhuận ròng</button>
+          </div>
+
+          <div id="rep-sub-summary">
+            <div class="kpi-grid">
+              <div class="kpi-card accent-teal">
+                <div class="kpi-label">Doanh thu kỳ báo cáo</div>
+                <div class="kpi-value" id="rep-revenue">0 ₫</div>
+                <div class="kpi-sub" id="rep-orders">0 đơn · TB 0 ₫/đơn</div>
+              </div>
+              <div class="kpi-card accent-emerald">
+                <div class="kpi-label">Lợi nhuận gộp</div>
+                <div class="kpi-value" id="rep-profit">0 ₫</div>
+                <div class="kpi-sub" id="rep-margin">Biên lợi nhuận: 0%</div>
+              </div>
+              <div class="kpi-card accent-blue">
+                <div class="kpi-label">Giá trị nhập kho trong kỳ</div>
+                <div class="kpi-value" id="rep-import-val">0 ₫</div>
+                <div class="kpi-sub" id="rep-import-cnt">0 phiếu nhập</div>
+              </div>
+              <div class="kpi-card accent-amber">
+                <div class="kpi-label">Giá trị tồn kho hiện tại</div>
+                <div class="kpi-value" id="rep-inv-cost">0 ₫</div>
+                <div class="kpi-sub" id="rep-inv-retail">Giá trị bán dự kiến: 0 ₫</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>📅 Bảng tổng hợp Doanh thu - Giá vốn - Lợi nhuận theo ngày</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Ngày</th>
+                      <th class="num">Số đơn</th>
+                      <th class="num">Doanh thu</th>
+                      <th class="num">Giá vốn (COGS)</th>
+                      <th class="num">Lợi nhuận gộp</th>
+                      <th class="num">Biên LN</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rep-daily-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-header">
+                  <h3>⏳ Báo cáo lô thuốc cận hạn / hết hạn (≤ 90 ngày)</h3>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Thuốc</th>
+                        <th>Số lô</th>
+                        <th>HSD</th>
+                        <th class="num">Còn (ngày)</th>
+                        <th class="num">Tồn</th>
+                        <th class="num">Vốn đọng</th>
+                      </tr>
+                    </thead>
+                    <tbody id="rep-expiry-body"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h3>🚨 Báo cáo thuốc thiếu hụt / dưới định mức</h3>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Mã SKU</th>
+                        <th>Tên thuốc</th>
+                        <th class="num">Tồn hiện tại</th>
+                        <th class="num">Tối thiểu</th>
+                        <th>Cần nhập</th>
+                      </tr>
+                    </thead>
+                    <tbody id="rep-lowstock-body"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="rep-sub-sales-detail" hidden>
+            <div class="card">
+              <div class="card-header">
+                <h3>💊 Chi tiết doanh số &amp; lợi nhuận theo Thuốc &amp; Số lô</h3>
+                <button class="btn btn-secondary btn-sm" onclick="exportCsv('sales_detail')">⬇ Xuất Excel CSV</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã SKU</th>
+                      <th>Tên thuốc</th>
+                      <th>Nhóm</th>
+                      <th>Số lô</th>
+                      <th class="num">SL bán</th>
+                      <th class="num">Đơn giá TB</th>
+                      <th class="num">Doanh thu</th>
+                      <th class="num">Giá vốn</th>
+                      <th class="num">Lợi nhuận</th>
+                      <th class="num">Biên LN</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rep-sales-prod-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>🧾 Bảng kê chi tiết hóa đơn bán hàng trong kỳ</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã HĐ</th>
+                      <th>Ngày giờ</th>
+                      <th>Khách hàng</th>
+                      <th>Dược sĩ</th>
+                      <th>Thanh toán</th>
+                      <th class="num">SL</th>
+                      <th class="num">Giảm giá</th>
+                      <th class="num">Doanh thu</th>
+                      <th class="num">Lợi nhuận</th>
+                      <th>In</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rep-sales-orders-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="rep-sub-imports-detail" hidden>
+            <div class="kpi-grid">
+              <div class="kpi-card accent-teal">
+                <div class="kpi-label">Tiền hàng trước CK &amp; VAT</div>
+                <div class="kpi-value" id="rep-imp-gross">0 ₫</div>
+              </div>
+              <div class="kpi-card accent-amber">
+                <div class="kpi-label">Tổng chiết khấu (dòng + đơn)</div>
+                <div class="kpi-value" id="rep-imp-disc">0 ₫</div>
+              </div>
+              <div class="kpi-card accent-blue">
+                <div class="kpi-label">Tổng thuế VAT đầu vào</div>
+                <div class="kpi-value" id="rep-imp-vat">0 ₫</div>
+              </div>
+              <div class="kpi-card accent-emerald">
+                <div class="kpi-label">Tổng thanh toán NCC</div>
+                <div class="kpi-value" id="rep-imp-payable">0 ₫</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>📥 Bảng kê chi tiết nhập kho &amp; thuế VAT đầu vào</h3>
+                <button class="btn btn-secondary btn-sm" onclick="exportCsv('imports_detail')">⬇ Xuất Excel CSV</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Ngày nhập</th>
+                      <th>Mã phiếu / HĐ VAT</th>
+                      <th>Nhà cung cấp</th>
+                      <th>Tên thuốc &amp; Lô/HSD</th>
+                      <th class="num">SL nhập</th>
+                      <th class="num">Đơn giá</th>
+                      <th class="num">CK</th>
+                      <th class="num">VAT</th>
+                      <th class="num">Thành tiền</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rep-imports-detail-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="rep-sub-xnt" hidden>
+            <div class="card">
+              <div class="card-header">
+                <h3>🔄 Báo cáo Xuất - Nhập - Tồn (XNT) chi tiết theo mặt hàng</h3>
+                <button class="btn btn-secondary btn-sm" onclick="exportCsv('xnt')">⬇ Xuất Excel CSV</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã SKU</th>
+                      <th>Tên thuốc</th>
+                      <th>Nhóm</th>
+                      <th>ĐVT</th>
+                      <th class="num">Tồn đầu kỳ</th>
+                      <th class="num">Nhập trong kỳ</th>
+                      <th class="num">Xuất bán</th>
+                      <th class="num">ĐC kiểm kê</th>
+                      <th class="num">Tồn cuối kỳ</th>
+                      <th class="num">Giá trị tồn</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rep-xnt-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="rep-sub-staff" hidden>
+            <div class="card">
+              <div class="card-header">
+                <h3>👩‍⚕️ Báo cáo doanh số &amp; hiệu suất theo Nhân viên / Dược sĩ</h3>
+                <div class="row-gap wrap">
+                  <button class="btn btn-primary btn-sm" onclick="switchTab('finance'); setFinSubTab('payroll')">💼 Bảng tính lương tháng</button>
+                  <button class="btn btn-secondary btn-sm" onclick="openModal('modal-staff')">+ Thêm nhân viên</button>
+                  <button class="btn btn-secondary btn-sm" onclick="exportCsv('staff')">⬇ Xuất Excel CSV</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nhân viên</th>
+                      <th>Chức vụ</th>
+                      <th class="num">Đơn bán</th>
+                      <th class="num">Đơn hủy</th>
+                      <th class="num">Doanh thu</th>
+                      <th class="num">Lợi nhuận gộp</th>
+                      <th class="num">Biên LN</th>
+                      <th class="num">TB/đơn</th>
+                      <th class="num">Tỷ trọng DT</th>
+                      <th class="num">Hoa hồng</th>
+                      <th class="num">Nhập / Kiểm kê</th>
+                      <th>Đối soát</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rep-staff-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>🧾 Chi tiết hóa đơn bán hàng theo Nhân viên</h3>
+                <select id="rep-staff-filter" class="input input-sm" onchange="renderReportStaffOrders()">
+                  <option value="">Tất cả nhân viên</option>
+                </select>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã HĐ</th>
+                      <th>Ngày giờ</th>
+                      <th>Dược sĩ bán</th>
+                      <th>Khách hàng</th>
+                      <th>Thanh toán</th>
+                      <th class="num">SL</th>
+                      <th class="num">Doanh thu</th>
+                      <th class="num">Lợi nhuận</th>
+                      <th>In</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rep-staff-orders-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="rep-sub-net-profit" hidden>
+            <div class="kpi-grid">
+              <div class="kpi-card accent-teal">
+                <div class="kpi-label">Doanh thu thuần</div>
+                <div class="kpi-value" id="rep-np-rev">0 ₫</div>
+                <div class="kpi-sub" id="rep-np-rev-sub">Thu nhập khác: 0 ₫</div>
+              </div>
+              <div class="kpi-card accent-blue">
+                <div class="kpi-label">Lợi nhuận gộp</div>
+                <div class="kpi-value" id="rep-np-gross">0 ₫</div>
+                <div class="kpi-sub" id="rep-np-gross-sub">Giá vốn: 0 ₫ · Biên gộp: 0%</div>
+              </div>
+              <div class="kpi-card accent-amber">
+                <div class="kpi-label">Chi phí vận hành</div>
+                <div class="kpi-value" id="rep-np-exp">0 ₫</div>
+                <div class="kpi-sub" id="rep-np-exp-sub">Ngoài nhập hàng &amp; trả nợ NCC</div>
+              </div>
+              <div class="kpi-card accent-emerald">
+                <div class="kpi-label">Lợi nhuận ròng (Net Profit)</div>
+                <div class="kpi-value" id="rep-np-net">0 ₫</div>
+                <div class="kpi-sub" id="rep-np-net-sub">Biên LN ròng: 0%</div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-header">
+                  <h3>📑 Báo cáo Kết quả kinh doanh (P&amp;L)</h3>
+                  <button class="btn btn-ghost btn-sm" onclick="exportCsv('net_profit')">⬇ Xuất CSV P&amp;L</button>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Chỉ tiêu</th>
+                        <th>Diễn giải / Nguồn dữ liệu</th>
+                        <th class="num">Số tiền (VNĐ)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="rep-np-pnl-body"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h3>🧾 Chi tiết Chi phí vận hành &amp; Thu nhập khác</h3>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Loại</th>
+                        <th>Hạng mục sổ quỹ</th>
+                        <th class="num">Số phiếu</th>
+                        <th class="num">Số tiền (VNĐ)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="rep-np-exp-body"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: PHÂN TÍCH KINH DOANH -->
+        <section class="tab-panel" id="tab-analytics">
+          <div class="card filter-bar">
+            <div class="row-gap" style="justify-content:space-between;">
+              <div>
+                <strong>Kỳ phân tích dữ liệu:</strong>
+                <span class="muted">Tự động phân tích ABC, biên lợi nhuận, tốc độ bán &amp; gợi ý nhập hàng</span>
+              </div>
+              <div class="row-gap">
+                <select id="ana-days" class="input input-sm" onchange="loadAnalytics()">
+                  <option value="7">7 ngày gần nhất</option>
+                  <option value="30" selected>30 ngày gần nhất</option>
+                  <option value="90">90 ngày gần nhất</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>📈 Xu hướng Doanh thu &amp; Lợi nhuận</h3>
+              </div>
+              <div class="chart-box" id="chart-trend"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>🏷️ Tỷ trọng doanh thu theo Nhóm thuốc</h3>
+              </div>
+              <div class="chart-box" id="chart-categories"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>🏆 Top sản phẩm &amp; Phân loại ABC</h3>
+                <div class="abc-pills" id="ana-abc-pills"></div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nhóm</th>
+                      <th>Thuốc</th>
+                      <th class="num">Đã bán</th>
+                      <th class="num">Doanh thu</th>
+                      <th class="num">Lợi nhuận</th>
+                      <th class="num">Biên LN</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ana-top-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>🤖 Gợi ý nhập hàng thông minh (Smart Reorder)</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Thuốc</th>
+                      <th class="num">Tồn</th>
+                      <th class="num">Bán/ngày</th>
+                      <th class="num">Đề xuất nhập</th>
+                      <th>Lý do</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ana-reorder-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>⏰ Khung giờ cao điểm &amp; Kênh thanh toán</h3>
+              </div>
+              <div id="chart-hours" class="chart-box"></div>
+              <div id="ana-payments" class="pay-pills"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>🐢 Hàng bán chậm / Tồn kho lâu</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Thuốc</th>
+                      <th>Nhóm</th>
+                      <th class="num">Tồn kho</th>
+                      <th class="num">Đã bán trong kỳ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ana-slow-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: CHĂM SÓC KHÁCH HÀNG TỰ ĐỘNG -->
+        <section class="tab-panel" id="tab-crm">
+          <div class="crm-hero card">
+            <div>
+              <h3 id="crm-hero-title">🤖 Chăm sóc Khách hàng Tự động · Nhà Thuốc Nguyễn Bàng</h3>
+              <p class="muted" id="crm-hero-desc">Zalo CSKH nhà thuốc: <a href="https://zalo.me/0386637069" target="_blank" rel="noopener"><strong>0386 637 069</strong></a> · Tự động quét đơn Rx sau 3 ngày, nhắc tái mua thuốc mãn tính, sinh nhật &amp; kéo khách quay lại.</p>
+            </div>
+            <div class="row-gap wrap">
+              <a class="btn btn-secondary" id="crm-hero-zalo-btn" href="https://zalo.me/0386637069" target="_blank" rel="noopener">💬 Zalo 0386 637 069</a>
+              <button class="btn btn-secondary" onclick="openModal('modal-customer')">+ Thêm khách hàng</button>
+              <button class="btn btn-primary" onclick="runCrmScan()">⚡ Quét &amp; Tạo CSKH ngay</button>
+              <button class="btn btn-emerald" onclick="sendAllPendingCrm()">📤 Gửi tất cả chờ</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card accent-teal">
+              <div class="kpi-label">Tổng khách hàng</div>
+              <div class="kpi-value" id="crm-stat-total">0</div>
+              <div class="kpi-sub" id="crm-stat-vip">0 khách VIP &amp; Vàng</div>
+            </div>
+            <div class="kpi-card accent-amber">
+              <div class="kpi-label">Tin nhắn chờ gửi</div>
+              <div class="kpi-value" id="crm-stat-pending">0</div>
+              <div class="kpi-sub">Được sinh tự động theo kịch bản</div>
+            </div>
+            <div class="kpi-card accent-emerald">
+              <div class="kpi-label">Đã chăm sóc / Phản hồi</div>
+              <div class="kpi-value" id="crm-stat-sent">0</div>
+              <div class="kpi-sub">Lưu lịch sử chăm sóc đầy đủ</div>
+            </div>
+            <div class="kpi-card accent-blue">
+              <div class="kpi-label">Kịch bản đang bật</div>
+              <div class="kpi-value" id="crm-stat-rules">0</div>
+              <div class="kpi-sub">Chạy tự động định kỳ nền</div>
+            </div>
+          </div>
+
+          <div class="subtabs">
+            <button class="subtab active" data-crm-sub="queue" onclick="setCrmSubTab('queue')">Hàng đợi &amp; Lịch sử gửi tin</button>
+            <button class="subtab" data-crm-sub="rules" onclick="setCrmSubTab('rules')">Cấu hình kịch bản tự động</button>
+            <button class="subtab" data-crm-sub="customers" onclick="setCrmSubTab('customers')">Hồ sơ khách hàng</button>
+          </div>
+
+          <div id="crm-sub-queue">
+            <div class="card">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Khách hàng</th>
+                      <th>Kịch bản kích hoạt</th>
+                      <th style="min-width:320px;">Nội dung tin nhắn cá nhân hóa</th>
+                      <th>Kênh</th>
+                      <th>Trạng thái</th>
+                      <th style="min-width:210px;">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crm-logs-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="crm-sub-rules" hidden>
+            <div class="rules-grid" id="crm-rules-grid"></div>
+          </div>
+
+          <div id="crm-sub-customers" hidden>
+            <div class="card">
+              <div class="card-header">
+                <h3>👥 Danh sách khách hàng thành viên</h3>
+                <input type="text" id="crm-cust-search" class="input input-sm" placeholder="Tìm tên, SĐT, bệnh lý..." oninput="renderCustomerTable()" />
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Khách hàng</th>
+                      <th>SĐT</th>
+                      <th>Sinh nhật</th>
+                      <th>Hạng</th>
+                      <th class="num">Điểm</th>
+                      <th class="num">Lượt mua</th>
+                      <th class="num">Tổng chi tiêu</th>
+                      <th>Ghi chú sức khỏe</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crm-customers-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: CÔNG NỢ & SỔ QUỸ THU - CHI -->
+        <section class="tab-panel" id="tab-finance">
+          <div class="crm-hero card">
+            <div>
+              <h3>💰 Quản lý Công nợ &amp; Sổ quỹ Thu - Chi</h3>
+              <p class="muted">Theo dõi thu chi tiền mặt/chuyển khoản tự động từ bán hàng, nhập kho, chi phí vận hành và thu nợ khách / trả nợ Nhà cung cấp.</p>
+            </div>
+            <div class="row-gap wrap">
+              <button type="button" class="btn btn-emerald" onclick="openCashbookModal('receipt')">+ Lập Phiếu Thu</button>
+              <button type="button" class="btn btn-danger" onclick="openCashbookModal('payment')">+ Lập Phiếu Chi</button>
+              <button type="button" class="btn btn-secondary" onclick="loadFinanceData()">↻ Tải lại</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card accent-emerald">
+              <div class="kpi-label">Tổng Thu trong kỳ</div>
+              <div class="kpi-value" id="fin-kpi-receipt">0 ₫</div>
+              <div class="kpi-sub">Bán hàng, thu nợ &amp; thu khác</div>
+            </div>
+            <div class="kpi-card accent-amber">
+              <div class="kpi-label">Tổng Chi trong kỳ</div>
+              <div class="kpi-value" id="fin-kpi-payment">0 ₫</div>
+              <div class="kpi-sub">Nhập hàng, trả nợ NCC &amp; chi phí</div>
+            </div>
+            <div class="kpi-card accent-teal">
+              <div class="kpi-label">Tồn quỹ ròng (Thu - Chi)</div>
+              <div class="kpi-value" id="fin-kpi-net">0 ₫</div>
+              <div class="kpi-sub" id="fin-kpi-split">TM: 0 ₫ · CK/Thẻ: 0 ₫</div>
+            </div>
+            <div class="kpi-card accent-blue">
+              <div class="kpi-label">Công nợ hiện tại</div>
+              <div class="kpi-value" id="fin-kpi-debt">0 ₫</div>
+              <div class="kpi-sub" id="fin-kpi-debt-sub">Khách nợ: 0 ₫ · Nợ NCC: 0 ₫</div>
+            </div>
+          </div>
+
+          <div class="subtabs">
+            <button class="subtab active" data-fin-sub="cashbook" onclick="setFinSubTab('cashbook')">📒 Sổ quỹ Thu - Chi</button>
+            <button class="subtab" data-fin-sub="receipt" onclick="setFinSubTab('receipt')">💚 Phiếu Thu (+)</button>
+            <button class="subtab" data-fin-sub="payment" onclick="setFinSubTab('payment')">🧾 Phiếu Chi (-)</button>
+            <button class="subtab" data-fin-sub="cust-debt" onclick="setFinSubTab('cust-debt')">👥 Công nợ Khách hàng (<span id="fin-tab-cust-cnt">0</span>)</button>
+            <button class="subtab" data-fin-sub="sup-debt" onclick="setFinSubTab('sup-debt')">🏢 Công nợ Nhà cung cấp (<span id="fin-tab-sup-cnt">0</span>)</button>
+            <button class="subtab" data-fin-sub="attendance" onclick="setFinSubTab('attendance')">📅 Chấm công nhân viên</button>
+            <button class="subtab" data-fin-sub="payroll" onclick="setFinSubTab('payroll')">💼 Tính lương nhân viên</button>
+          </div>
+
+          <div id="fin-sub-cashbook">
+            <div class="card filter-bar">
+              <div class="row-gap wrap" style="align-items:flex-end;">
+                <div>
+                  <label class="field-label">Từ ngày</label>
+                  <input type="date" id="fin-start" class="input input-sm" onchange="loadFinanceData()" />
+                </div>
+                <div>
+                  <label class="field-label">Đến ngày</label>
+                  <input type="date" id="fin-end" class="input input-sm" onchange="loadFinanceData()" />
+                </div>
+                <div>
+                  <label class="field-label">Loại phiếu</label>
+                  <select id="fin-type" class="input input-sm" onchange="onFinTypeChange()">
+                    <option value="">Tất cả Thu &amp; Chi</option>
+                    <option value="receipt">Chỉ Phiếu Thu (+)</option>
+                    <option value="payment">Chỉ Phiếu Chi (-)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Hạng mục Thu / Chi</label>
+                  <select id="fin-category" class="input input-sm" onchange="loadFinanceData()">
+                    <option value="">Tất cả hạng mục</option>
+                    <option value="Bán hàng">Bán hàng</option>
+                    <option value="Thu nợ khách hàng">Thu nợ khách hàng</option>
+                    <option value="Thu khác">Thu khác</option>
+                    <option value="Nhập hàng">Nhập hàng</option>
+                    <option value="Trả nợ NCC">Trả nợ NCC</option>
+                    <option value="Chi phí điện nước / Internet">Chi phí điện nước / Internet</option>
+                    <option value="Thuê mặt bằng nhà thuốc">Thuê mặt bằng nhà thuốc</option>
+                    <option value="Lương & Hoa hồng nhân viên">Lương &amp; Hoa hồng nhân viên</option>
+                    <option value="Mua vật tư tiêu hao">Mua vật tư tiêu hao</option>
+                    <option value="Chi khác">Chi khác</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Hình thức TT</label>
+                  <select id="fin-method" class="input input-sm" onchange="loadFinanceData()">
+                    <option value="">Tất cả PTTT</option>
+                    <option value="Tiền mặt">Tiền mặt</option>
+                    <option value="Chuyển khoản">Tất cả Chuyển khoản</option>
+                    <option value="Chuyển khoản - MB (Hộ KD)">CK - MB (Hộ KD) · 1230188881984</option>
+                    <option value="Chuyển khoản - Vietcombank (Cá nhân)">CK - Vietcombank (Cá nhân) · 0691000375695</option>
+                    <option value="Thẻ">Thẻ</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Nhân viên lập</label>
+                  <select id="fin-staff" class="input input-sm" onchange="loadFinanceData()">
+                    <option value="">Tất cả nhân viên</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Tìm nhanh</label>
+                  <input type="text" id="fin-search" class="input input-sm" style="width:180px;" placeholder="Mã phiếu, khách, NCC..." onkeydown="if(event.key==='Enter') loadFinanceData()" />
+                </div>
+                <div class="row-gap">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="loadFinanceData()">🔍 Lọc</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="setFinDatePreset(1)">Hôm nay</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="setFinDatePreset(7)">7 ngày</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="resetFinanceFilters()">↻ Xóa lọc</button>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3 id="fin-list-title">📒 Danh sách chứng từ Thu - Chi</h3>
+                <span class="pill-box" id="fin-filter-summary">0 phiếu</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã phiếu</th>
+                      <th>Ngày</th>
+                      <th>Loại</th>
+                      <th>Hạng mục</th>
+                      <th>Đối tượng / Khách / NCC</th>
+                      <th>PTTT</th>
+                      <th class="num">Số tiền</th>
+                      <th>Người lập</th>
+                      <th>Ghi chú</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fin-cashbook-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="fin-sub-cust-debt" hidden>
+            <div class="card">
+              <div class="card-header">
+                <h3>👥 Tổng hợp Khách hàng còn nợ</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Khách hàng</th>
+                      <th>SĐT</th>
+                      <th class="num">Số đơn nợ</th>
+                      <th class="num">Tổng tiền đơn</th>
+                      <th class="num">Đã trả</th>
+                      <th class="num">Còn nợ</th>
+                      <th>Đơn gần nhất</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fin-cust-debt-body"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3>🧾 Chi tiết Hóa đơn bán hàng còn nợ</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã HĐ</th>
+                      <th>Ngày bán</th>
+                      <th>Khách hàng</th>
+                      <th class="num">Tổng tiền</th>
+                      <th class="num">Đã trả</th>
+                      <th class="num">Còn nợ</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fin-unpaid-sales-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="fin-sub-sup-debt" hidden>
+            <div class="card">
+              <div class="card-header">
+                <h3>🏢 Tổng hợp Công nợ phải trả Nhà cung cấp</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nhà cung cấp</th>
+                      <th>Trình dược viên / SĐT</th>
+                      <th class="num">Số phiếu nợ</th>
+                      <th class="num">Tổng tiền nhập</th>
+                      <th class="num">Đã thanh toán</th>
+                      <th class="num">Còn nợ NCC</th>
+                      <th>Nhập gần nhất</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fin-sup-debt-body"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3>📦 Chi tiết Phiếu nhập kho còn nợ NCC</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã phiếu nhập</th>
+                      <th>Ngày nhập</th>
+                      <th>Nhà cung cấp</th>
+                      <th>Số HĐ VAT</th>
+                      <th class="num">Tổng tiền</th>
+                      <th class="num">Đã trả</th>
+                      <th class="num">Còn nợ</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fin-unpaid-imports-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="fin-sub-attendance" hidden>
+            <div class="card filter-bar">
+              <div class="row-gap wrap" style="justify-content:space-between;align-items:flex-end;">
+                <div class="row-gap wrap" style="align-items:flex-end;">
+                  <div>
+                    <label class="field-label">Tháng chấm công</label>
+                    <input type="month" id="att-month" class="input input-sm" onchange="loadAttendanceData()" />
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="loadAttendanceData()">↻ Tải lại</button>
+                </div>
+                <div class="row-gap wrap">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="bulkFillAttendance('today')">✔ Chấm đủ đến hôm nay</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="bulkFillAttendance('month_end')">✔ Chấm đủ cả tháng</button>
+                  <button type="button" class="btn btn-amber btn-sm" onclick="openQuickOvertimeModal()">🕒 + Chấm tăng ca</button>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="syncAttendanceToPayroll()">🔄 Đẩy sang Bảng tính lương →</button>
+                </div>
+              </div>
+              <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+                <div class="row-gap wrap" style="gap:6px;align-items:center;">
+                  <span class="muted" style="font-size:12px;font-weight:600;">Chế độ bấm ô:</span>
+                  <div class="att-mode-group">
+                    <button type="button" id="att-mode-status" class="att-mode-btn active" onclick="setAttendanceClickMode('status')">📋 Ngày công (✓/½/P/✕)</button>
+                    <button type="button" id="att-mode-ot" class="att-mode-btn" onclick="setAttendanceClickMode('ot')">🕒 Tăng ca (+giờ)</button>
+                  </div>
+                  <div id="att-ot-quick-bar" class="row-gap wrap" style="gap:4px;" hidden>
+                    <button type="button" class="att-preset-chip active" data-ot-preset="modal" onclick="setAttendanceOtPreset('modal', this)">Mở ô nhập</button>
+                    <button type="button" class="att-preset-chip" data-ot-preset="1" onclick="setAttendanceOtPreset(1, this)">+1h</button>
+                    <button type="button" class="att-preset-chip" data-ot-preset="1.5" onclick="setAttendanceOtPreset(1.5, this)">+1.5h</button>
+                    <button type="button" class="att-preset-chip" data-ot-preset="2" onclick="setAttendanceOtPreset(2, this)">+2h</button>
+                    <button type="button" class="att-preset-chip" data-ot-preset="3" onclick="setAttendanceOtPreset(3, this)">+3h</button>
+                    <button type="button" class="att-preset-chip" data-ot-preset="4" onclick="setAttendanceOtPreset(4, this)">+4h</button>
+                    <button type="button" class="att-preset-chip" data-ot-preset="0" onclick="setAttendanceOtPreset(0, this)">Xóa OT</button>
+                  </div>
+                </div>
+                <div class="muted" style="font-size:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+                  <span><span class="att-legend att-present">✓</span> Đủ 8h</span>
+                  <span><span class="att-legend att-half">½</span> Nửa 4h</span>
+                  <span><span class="att-legend att-paid_leave">P</span> Phép lương</span>
+                  <span><span class="att-legend att-off">✕</span> Nghỉ 0 lương</span>
+                  <span><span class="att-ot-legend">+2h</span> Có tăng ca</span>
+                </div>
+              </div>
+              <div class="muted" id="att-mode-hint" style="margin-top:6px;font-size:12px;">
+                💡 Bấm ô ngày để đổi trạng thái (✓/½/P/✕), <strong>nhấp đúp / chuột phải</strong> vào ô bất kỳ hoặc bấm <strong>🕒 + Chấm tăng ca</strong> để ghi giờ tăng ca.
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>📅 Bảng chấm công chi tiết tháng <span id="att-table-month-label"></span></h3>
+              </div>
+              <div class="table-wrap">
+                <table class="att-grid-table">
+                  <thead id="att-table-head"></thead>
+                  <tbody id="att-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="fin-sub-payroll" hidden>
+            <div class="card filter-bar">
+              <div class="row-gap wrap" style="justify-content:space-between;align-items:flex-end;">
+                <div class="row-gap wrap" style="align-items:flex-end;">
+                  <div>
+                    <label class="field-label">Tháng tính lương</label>
+                    <input type="month" id="pay-month" class="input input-sm" onchange="loadPayrollData()" />
+                  </div>
+                  <div>
+                    <label class="field-label">Hình thức chi lương</label>
+                    <select id="pay-method" class="input input-sm">
+                      <option value="Tiền mặt">Tiền mặt</option>
+                      <option value="Chuyển khoản - MB (Hộ KD)">CK - MB (Hộ KD) · 1230188881984</option>
+                      <option value="Chuyển khoản - Vietcombank (Cá nhân)">CK - Vietcombank (Cá nhân) · 0691000375695</option>
+                    </select>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="loadPayrollData()">↻ Tính lại</button>
+                </div>
+                <div class="row-gap wrap">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="setFinSubTab('attendance')">📅 Bảng chấm công</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="savePayrollMonth()">💾 Lưu bảng lương</button>
+                  <button type="button" class="btn btn-emerald btn-sm" onclick="payAllPayroll()">💵 Chi lương tất cả &amp; Ghi Sổ quỹ</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="exportPayrollCsv()">⬇ CSV Bảng lương</button>
+                </div>
+              </div>
+              <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="pay-unused-leave" checked onchange="recalcAllPayrollRows()" />
+                  <span><strong>Cộng thêm lương nếu đi làm cả ngày nghỉ phép</strong> (30/30 + 2 ngày phép = 32 công)</span>
+                </label>
+                <div class="row-gap" style="gap:6px;">
+                  <span class="muted">Hệ số tăng ca:</span>
+                  <select id="pay-ot-mult" class="input input-sm" style="width:auto;" onchange="recalcAllPayrollRows()">
+                    <option value="1">×1.0 (100% lương giờ · 29.167₫/h)</option>
+                    <option value="1.5">×1.5 (150% ngoài giờ)</option>
+                    <option value="2">×2.0 (200% ngày lễ)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card accent-teal">
+                <div class="kpi-label">Quỹ lương cố định &amp; giờ làm</div>
+                <div class="kpi-value" id="pay-kpi-fixed">0 ₫</div>
+                <div class="kpi-sub" id="pay-kpi-fixed-sub">Lương theo công + Trách nhiệm 500k</div>
+              </div>
+              <div class="kpi-card accent-blue">
+                <div class="kpi-label">Tổng hoa hồng doanh số</div>
+                <div class="kpi-value" id="pay-kpi-comm">0 ₫</div>
+                <div class="kpi-sub">Tự tính theo doanh số bán trong tháng</div>
+              </div>
+              <div class="kpi-card accent-emerald">
+                <div class="kpi-label">Tổng quỹ lương thực nhận</div>
+                <div class="kpi-value" id="pay-kpi-net">0 ₫</div>
+                <div class="kpi-sub" id="pay-kpi-count">0 nhân viên</div>
+              </div>
+              <div class="kpi-card accent-amber">
+                <div class="kpi-label">Còn phải chi trong tháng</div>
+                <div class="kpi-value" id="pay-kpi-unpaid">0 ₫</div>
+                <div class="kpi-sub" id="pay-kpi-paid-sub">Đã chi: 0 ₫</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>💼 Bảng tính lương nhân viên tháng <span id="pay-table-month-label"></span></h3>
+                <span class="muted" style="font-size:12px;">Tháng 30 ngày: 7tr/30 = 233.333₫/ngày = 29.167₫/giờ · Nghỉ 2 ngày nguyên lương</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="min-width:135px;">Nhân viên</th>
+                      <th class="num" style="min-width:140px;">Lương cơ bản &amp; Đơn giá</th>
+                      <th class="num" style="width:108px;">Trách nhiệm</th>
+                      <th style="min-width:175px;">Ngày tháng / Đi làm / Phép</th>
+                      <th style="width:115px;">Giờ thêm / thiếu (8h)</th>
+                      <th class="num">Doanh số &amp; HH</th>
+                      <th style="min-width:120px;">Thưởng (+) / Trừ (−)</th>
+                      <th class="num">Thực nhận</th>
+                      <th>Trạng thái</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="pay-rows-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 7: THIẾT LẬP & PHÂN QUYỀN -->
+        <section class="tab-panel" id="tab-settings">
+          <div class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+            <div class="kpi-card accent-teal">
+              <div class="kpi-label">👑 Chủ nhà thuốc (Admin)</div>
+              <div class="kpi-value" style="font-size:18px;">Toàn quyền hệ thống</div>
+              <div class="kpi-sub">Xem giá nhập, lợi nhuận ròng, báo cáo, sổ quỹ, phân quyền &amp; giảm giá không giới hạn</div>
+            </div>
+            <div class="kpi-card accent-blue">
+              <div class="kpi-label">🛡️ Quản lý nhà thuốc</div>
+              <div class="kpi-value" style="font-size:18px;">Quản lý vận hành</div>
+              <div class="kpi-sub">Xem báo cáo, hủy đơn, cân bằng kho, nhập hàng (mặc định giảm giá ≤ 20%, không sửa phân quyền)</div>
+            </div>
+            <div class="kpi-card accent-amber">
+              <div class="kpi-label">👩‍⚕️ Nhân viên bán hàng</div>
+              <div class="kpi-value" style="font-size:18px;">Bán hàng &amp; CSKH</div>
+              <div class="kpi-sub">Ẩn giá nhập &amp; lợi nhuận, khóa hủy đơn, khóa cân bằng kho, giới hạn chiết khấu (%)</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-header">
+              <h3>🏥 Thông tin Nhà thuốc, Hotline Zalo &amp; Hóa đơn</h3>
+              <span class="muted" style="font-size:12px;">Tự động cập nhật ra hóa đơn in, tem mã vạch, đơn đặt hàng NCC &amp; tin nhắn CSKH</span>
+            </div>
+            <form id="store-settings-form" onsubmit="saveStoreSettings(event)">
+              <div class="form-grid-2">
+                <div>
+                  <label class="field-label">Tên nhà thuốc (hóa đơn / tem / CSKH) *</label>
+                  <input type="text" id="cfg-pharmacy-name" class="input" required placeholder="VD: Nhà Thuốc Nguyễn Bàng" />
+                </div>
+                <div>
+                  <label class="field-label">Số điện thoại Zalo / Hotline nhà thuốc *</label>
+                  <input type="text" id="cfg-hotline" class="input" required placeholder="VD: 0386 637 069" />
+                </div>
+                <div>
+                  <label class="field-label">Địa chỉ nhà thuốc (hiện trên hóa đơn)</label>
+                  <input type="text" id="cfg-address" class="input" placeholder="VD: Số 123..., TP..." />
+                </div>
+                <div>
+                  <label class="field-label">Lời cảm ơn cuối hóa đơn</label>
+                  <input type="text" id="cfg-receipt-footer" class="input" placeholder="VD: Cảm ơn quý khách đã tin tưởng Nhà Thuốc!" />
+                </div>
+              </div>
+              <div style="text-align:right;margin-top:10px;">
+                <button type="submit" class="btn btn-primary btn-sm">💾 Lưu thông tin nhà thuốc</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="grid-2" style="align-items:start;">
+            <div class="card">
+              <div class="card-header">
+                <h3>👥 Danh sách Tài khoản &amp; Vai trò</h3>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-staff')">+ Thêm nhân viên</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nhân viên &amp; Username</th>
+                      <th>Nhóm vai trò</th>
+                      <th class="num">CK tối đa</th>
+                      <th>Trạng thái</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="settings-staff-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>🔐 Ma trận Phân quyền Chi tiết</h3>
+                <span class="badge badge-info" id="perm-editing-badge">Chọn 1 nhân viên để sửa</span>
+              </div>
+              <form id="perm-editor-form" onsubmit="saveStaffPermissions(event)">
+                <input type="hidden" id="perm-staff-id" value="" />
+                <div class="form-grid-2">
+                  <div>
+                    <label class="field-label">Họ và tên *</label>
+                    <input type="text" id="perm-name" class="input" required />
+                  </div>
+                  <div>
+                    <label class="field-label">Tên đăng nhập (username) *</label>
+                    <input type="text" id="perm-username" class="input" required />
+                  </div>
+                  <div>
+                    <label class="field-label">Nhóm vai trò</label>
+                    <div class="row-gap">
+                      <select id="perm-role-group" class="input" onchange="applyRolePresetToForm(this.value)">
+                        <option value="owner">👑 Chủ nhà thuốc</option>
+                        <option value="manager">🛡️ Quản lý</option>
+                        <option value="staff">👩‍⚕️ Nhân viên bán hàng</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="field-label">Chức vụ hiển thị</label>
+                    <input type="text" id="perm-role-title" class="input" />
+                  </div>
+                  <div>
+                    <label class="field-label">Số điện thoại</label>
+                    <input type="text" id="perm-phone" class="input" />
+                  </div>
+                  <div>
+                    <label class="field-label">Hoa hồng doanh số (%)</label>
+                    <input type="number" id="perm-comm" class="input" min="0" max="50" step="0.1" />
+                  </div>
+                  <div>
+                    <label class="field-label">Lương cơ bản mặc định (VNĐ)</label>
+                    <input type="text" inputmode="numeric" id="perm-base-salary" class="input num" value="7.000.000" oninput="formatMoneyInput(this)" />
+                  </div>
+                  <div>
+                    <label class="field-label">Tiền trách nhiệm mặc định (VNĐ)</label>
+                    <input type="text" inputmode="numeric" id="perm-resp-allow" class="input num" value="500.000" oninput="formatMoneyInput(this)" />
+                  </div>
+                  <div>
+                    <label class="field-label">Đặt mã PIN mới (trống = giữ nguyên)</label>
+                    <input type="password" id="perm-new-pin" class="input" placeholder="Nhập PIN mới (≥ 4 số)" autocomplete="new-password" />
+                  </div>
+                  <div>
+                    <label class="field-label">Chiết khấu POS tối đa (%)</label>
+                    <input type="number" id="perm-max-disc" class="input" min="0" max="100" step="0.5" value="5" />
+                  </div>
+                </div>
+
+                <div style="margin-top:12px;padding:10px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;">
+                  <div class="field-label" style="margin-bottom:8px;">Quyền chi tiết cho tài khoản này:</div>
+                  <div class="perm-matrix-grid">
+                    <label class="checkbox-label"><input type="checkbox" id="perm-chk-view_cost_profit" /> Xem Giá nhập &amp; Lợi nhuận gộp/ròng</label>
+                    <label class="checkbox-label"><input type="checkbox" id="perm-chk-cancel_order" /> Hủy hóa đơn bán hàng</label>
+                    <label class="checkbox-label"><input type="checkbox" id="perm-chk-balance_stocktake" /> Cân bằng kiểm kê kho</label>
+                    <label class="checkbox-label"><input type="checkbox" id="perm-chk-view_reports" /> Xem Báo cáo &amp; Xuất CSV</label>
+                    <label class="checkbox-label"><input type="checkbox" id="perm-chk-view_analytics" /> Xem Phân tích kinh doanh</label>
+                    <label class="checkbox-label"><input type="checkbox" id="perm-chk-view_finance" /> Xem &amp; Thao tác Thu chi / Công nợ</label>
+                    <label class="checkbox-label"><input type="checkbox" id="perm-chk-manage_import" /> Nhập kho &amp; Tạo/Sửa thuốc mới</label>
+                    <label class="checkbox-label"><input type="checkbox" id="perm-chk-manage_settings" /> Quản trị Phân quyền &amp; Tài khoản</label>
+                  </div>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px;flex-wrap:wrap;">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="perm-active" checked />
+                    <span>Tài khoản đang hoạt động (tắt để khóa nhân viên nghỉ việc)</span>
+                  </label>
+                  <button type="submit" class="btn btn-primary">💾 Lưu tài khoản &amp; Phân quyền</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD MEDICINE -->
+  <div class="modal-backdrop" id="modal-medicine" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3>➕ Thêm thuốc / sản phẩm mới</h3>
+        <button class="modal-close" onclick="closeModal('modal-medicine')">✕</button>
+      </div>
+      <form onsubmit="submitNewMedicine(event)">
+        <div class="form-grid-2">
+          <div>
+            <label class="field-label">Mã SKU (tự sinh nếu trống)</label>
+            <input type="text" id="med-sku" class="input" placeholder="VD: THU020" />
+          </div>
+          <div>
+            <label class="field-label">Mã vạch riêng (tự sinh EAN-13 nếu trống)</label>
+            <input type="text" id="med-barcode" class="input" placeholder="Quét hoặc để trống tự sinh" />
+          </div>
+          <div>
+            <label class="field-label">Tên thuốc *</label>
+            <input type="text" id="med-name" class="input" required placeholder="VD: Hapacol 650mg" />
+          </div>
+          <div>
+            <label class="field-label">Hoạt chất</label>
+            <input type="text" id="med-ingredient" class="input" placeholder="VD: Paracetamol 650mg" />
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <label class="field-label" style="margin:0;">Nhóm thuốc</label>
+              <button type="button" class="btn btn-secondary btn-xs" onclick="toggleAddMedCategoryBox()">+ Thêm nhóm mới</button>
+            </div>
+            <div class="med-cat-combo">
+              <input type="text" id="med-category" class="input" value="Giảm đau - Hạ sốt"
+                     placeholder="Chọn hoặc gõ nhóm mới..."
+                     onfocus="openMedCatSuggest(true)"
+                     oninput="openMedCatSuggest(false)"
+                     autocomplete="off" />
+              <button type="button" class="btn btn-ghost btn-xs" onclick="clearMedCategoryInput()" title="Xóa để nhập nhóm khác">✕</button>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="toggleMedCatSuggest()" title="Chọn nhóm có sẵn">▾</button>
+            </div>
+            <div id="med-cat-add-box" hidden style="margin-top:6px;padding:8px;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;">
+              <div class="row-gap">
+                <input type="text" id="med-new-cat-name" class="input input-sm" style="flex:1;"
+                       placeholder="Nhập tên nhóm thuốc mới (VD: Da liễu, Sữa dinh dưỡng...)"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();saveNewMedCategory();}" />
+                <button type="button" class="btn btn-primary btn-xs" onclick="saveNewMedCategory()">💾 Lưu nhóm</button>
+                <button type="button" class="btn btn-ghost btn-xs" onclick="toggleAddMedCategoryBox(false)">Hủy</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Đơn vị bán lẻ (chuẩn tồn kho)</label>
+            <select id="med-unit" class="input" onchange="onMedUnitChange()">
+              <option value="Hộp">Hộp</option>
+              <option value="Vỉ">Vỉ</option>
+              <option value="Viên">Viên</option>
+              <option value="Gói">Gói</option>
+              <option value="Chai">Chai</option>
+              <option value="Lọ">Lọ</option>
+              <option value="Tuýp">Tuýp</option>
+              <option value="Ống">Ống</option>
+              <option value="Thùng">Thùng</option>
+              <option value="Lốc">Lốc</option>
+              <option value="Hũ">Hũ</option>
+              <option value="Cái">Cái</option>
+              <option value="Cuộn">Cuộn</option>
+              <option value="Miếng">Miếng</option>
+              <option value="Bộ">Bộ</option>
+              <option value="Túi">Túi</option>
+              <option value="__custom__">Khác (tự nhập)...</option>
+            </select>
+            <input type="text" id="med-unit-custom" class="input" style="margin-top:6px;" placeholder="Nhập tên đơn vị bán..." hidden />
+          </div>
+          <div>
+            <label class="field-label">Đơn vị nhập mặc định</label>
+            <select id="med-import-unit" class="input">
+              <option value="Hộp">Hộp</option>
+              <option value="Thùng">Thùng</option>
+              <option value="Lốc">Lốc</option>
+              <option value="Vỉ">Vỉ</option>
+              <option value="Viên">Viên</option>
+              <option value="Gói">Gói</option>
+              <option value="Chai">Chai</option>
+              <option value="Lọ">Lọ</option>
+              <option value="Tuýp">Tuýp</option>
+              <option value="Ống">Ống</option>
+              <option value="Hũ">Hũ</option>
+              <option value="Cái">Cái</option>
+              <option value="Cuộn">Cuộn</option>
+              <option value="Miếng">Miếng</option>
+              <option value="Bộ">Bộ</option>
+              <option value="Túi">Túi</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Hệ số quy đổi (1 ĐV nhập = ? ĐV bán)</label>
+            <input type="number" id="med-conv-factor" class="input" value="1" min="1" />
+          </div>
+          <div>
+            <label class="field-label">Định mức tồn tối thiểu</label>
+            <input type="number" id="med-min-stock" class="input" value="10" min="1" />
+          </div>
+          <div>
+            <label class="field-label">Giá nhập mặc định (VNĐ)</label>
+            <input type="text" inputmode="numeric" id="med-import-price" class="input" style="text-align:right;" value="50.000" oninput="formatMoneyInput(this)" />
+          </div>
+          <div>
+            <label class="field-label">Giá bán mặc định (VNĐ)</label>
+            <input type="text" inputmode="numeric" id="med-sale-price" class="input" style="text-align:right;" value="70.000" oninput="formatMoneyInput(this)" />
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label class="field-label">Phân loại sản phẩm *</label>
+          <div class="row-gap wrap" style="margin-top:4px;gap:14px;">
+            <label class="checkbox-label"><input type="radio" name="med-product-type" value="rx" /> Thuốc kê đơn (Rx)</label>
+            <label class="checkbox-label"><input type="radio" name="med-product-type" value="otc" checked /> Thuốc không kê đơn</label>
+            <label class="checkbox-label"><input type="radio" name="med-product-type" value="tpcn" /> TPCN (Thực phẩm chức năng)</label>
+          </div>
+        </div>
+        <div class="row-gap" style="margin-top:10px;">
+          <label class="checkbox-label"><input type="checkbox" id="med-is-chronic" /> Thuốc mãn tính / tái mua định kỳ</label>
+        </div>
+        <div style="margin-top:10px;">
+          <label class="field-label">Hướng dẫn sử dụng mặc định</label>
+          <input type="text" id="med-dosage" class="input" placeholder="VD: Uống 1 viên/lần x 2 lần/ngày sau ăn" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-medicine')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu thuốc mới</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD SUPPLIER -->
+  <div class="modal-backdrop" id="modal-supplier" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>🏢 Thêm nhà cung cấp</h3>
+        <button class="modal-close" onclick="closeModal('modal-supplier')">✕</button>
+      </div>
+      <form onsubmit="submitNewSupplier(event)">
+        <div class="stack-gap">
+          <div>
+            <label class="field-label">Tên nhà cung cấp *</label>
+            <input type="text" id="sup-name" class="input" required />
+          </div>
+          <div>
+            <label class="field-label">Số điện thoại công ty</label>
+            <input type="text" id="sup-phone" class="input" />
+          </div>
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">Tên Trình dược viên</label>
+              <input type="text" id="sup-rep-name" class="input" placeholder="VD: Anh Tuấn TDV" />
+            </div>
+            <div>
+              <label class="field-label">SĐT Zalo TDV</label>
+              <input type="text" id="sup-rep-phone" class="input" placeholder="VD: 0909..." />
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Mã số thuế</label>
+            <input type="text" id="sup-tax" class="input" />
+          </div>
+          <div>
+            <label class="field-label">Địa chỉ</label>
+            <input type="text" id="sup-address" class="input" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-supplier')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu NCC</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD STAFF -->
+  <div class="modal-backdrop" id="modal-staff" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>👩‍⚕️ Thêm nhân viên / dược sĩ</h3>
+        <button class="modal-close" onclick="closeModal('modal-staff')">✕</button>
+      </div>
+      <form onsubmit="submitNewStaff(event)">
+        <div class="stack-gap">
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">Họ và tên / Tên hiển thị *</label>
+              <input type="text" id="stf-name" class="input" required placeholder="VD: Dược sĩ Thảo" />
+            </div>
+            <div>
+              <label class="field-label">Tên đăng nhập (trống = tự tạo)</label>
+              <input type="text" id="stf-username" class="input" placeholder="VD: thao" />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">Nhóm vai trò *</label>
+              <select id="stf-role-group" class="input" onchange="onNewStaffRoleGroupChange(this.value)">
+                <option value="staff">👩‍⚕️ Nhân viên bán hàng</option>
+                <option value="manager">🛡️ Quản lý</option>
+                <option value="owner">👑 Chủ nhà thuốc</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Mã PIN đăng nhập *</label>
+              <input type="password" id="stf-pin" class="input" value="0000" required minlength="4" placeholder="Tối thiểu 4 số" />
+            </div>
+          </div>
+          <div class="form-grid-3">
+            <div>
+              <label class="field-label">Chức vụ</label>
+              <input type="text" id="stf-role" class="input" value="Dược sĩ bán hàng" />
+            </div>
+            <div>
+              <label class="field-label">Số điện thoại</label>
+              <input type="text" id="stf-phone" class="input" />
+            </div>
+            <div>
+              <label class="field-label">Hoa hồng (%)</label>
+              <input type="number" id="stf-comm" class="input" value="1" min="0" max="50" step="0.1" />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">Lương cơ bản (VNĐ)</label>
+              <input type="text" inputmode="numeric" id="stf-base-salary" class="input num" value="7.000.000" oninput="formatMoneyInput(this)" />
+            </div>
+            <div>
+              <label class="field-label">Tiền trách nhiệm (VNĐ)</label>
+              <input type="text" inputmode="numeric" id="stf-resp-allow" class="input num" value="500.000" oninput="formatMoneyInput(this)" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-staff')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu nhân viên</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD CUSTOMER -->
+  <div class="modal-backdrop" id="modal-customer" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>👤 Thêm khách hàng thành viên</h3>
+        <button class="modal-close" onclick="closeModal('modal-customer')">✕</button>
+      </div>
+      <form onsubmit="submitNewCustomer(event)">
+        <div class="stack-gap">
+          <div>
+            <label class="field-label">Họ và tên *</label>
+            <input type="text" id="cust-name" class="input" required />
+          </div>
+          <div>
+            <label class="field-label">Số điện thoại *</label>
+            <input type="text" id="cust-phone" class="input" required />
+          </div>
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">Ngày sinh</label>
+              <input type="date" id="cust-bday" class="input" />
+            </div>
+            <div>
+              <label class="field-label">Giới tính</label>
+              <select id="cust-gender" class="input">
+                <option>Nữ</option>
+                <option>Nam</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Lưu ý sức khỏe / Dị ứng</label>
+            <input type="text" id="cust-note" class="input" placeholder="VD: Dị ứng Penicillin, cao huyết áp..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-customer')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu khách hàng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE CASHBOOK ENTRY -->
+  <div class="modal-backdrop" id="modal-cashbook" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="modal-cb-title">📒 Lập Phiếu Thu / Chi</h3>
+        <button class="modal-close" onclick="closeModal('modal-cashbook')">✕</button>
+      </div>
+      <form onsubmit="submitCashbookEntry(event)">
+        <input type="hidden" id="cb-type" value="receipt" />
+        <div class="stack-gap">
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">Ngày lập *</label>
+              <input type="date" id="cb-date" class="input" required />
+            </div>
+            <div>
+              <label class="field-label">Phương thức</label>
+              <select id="cb-method" class="input">
+                <option value="Tiền mặt">Tiền mặt</option>
+                <option value="Chuyển khoản - MB (Hộ KD)">CK - MB (Hộ KD) · 1230188881984 · NGUYEN VAN TRONG</option>
+                <option value="Chuyển khoản - Vietcombank (Cá nhân)">CK - Vietcombank (Cá nhân) · 0691000375695 · Trần Thị Thơm</option>
+                <option value="Chuyển khoản">Chuyển khoản khác</option>
+                <option value="Thẻ">Thẻ</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Hạng mục *</label>
+            <select id="cb-category" class="input"></select>
+          </div>
+          <div>
+            <label class="field-label">Đối tượng (Người nộp / Người nhận)</label>
+            <input type="text" id="cb-target" class="input" placeholder="VD: Chủ nhà, Điện lực, Nhân viên..." />
+          </div>
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">Số tiền (VNĐ) *</label>
+              <input type="text" inputmode="numeric" id="cb-amount" class="input num" required oninput="formatMoneyInput(this)" />
+            </div>
+            <div>
+              <label class="field-label">Người lập phiếu</label>
+              <select id="cb-staff" class="input"></select>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Diễn giải / Ghi chú</label>
+            <input type="text" id="cb-note" class="input" placeholder="VD: Tiền điện tháng 11, tiền thuê quầy..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-cashbook')">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="cb-submit-btn">Lưu phiếu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTLE DEBT -->
+  <div class="modal-backdrop" id="modal-settle-debt" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="modal-sd-title">💵 Thanh toán Công nợ</h3>
+        <button class="modal-close" onclick="closeModal('modal-settle-debt')">✕</button>
+      </div>
+      <form onsubmit="submitSettleDebt(event)">
+        <input type="hidden" id="sd-kind" value="customer" />
+        <input type="hidden" id="sd-target-id" value="" />
+        <input type="hidden" id="sd-order-id" value="" />
+        <div class="stack-gap">
+          <div class="muted" id="sd-info" style="font-size:13px;background:#f8fafc;padding:8px 10px;border-radius:8px;"></div>
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">Số tiền thanh toán *</label>
+              <input type="text" inputmode="numeric" id="sd-amount" class="input num" required oninput="formatMoneyInput(this)" />
+            </div>
+            <div>
+              <label class="field-label">Phương thức</label>
+              <select id="sd-method" class="input">
+                <option value="Tiền mặt">Tiền mặt</option>
+                <option value="Chuyển khoản - MB (Hộ KD)">CK - MB (Hộ KD) · 1230188881984 · NGUYEN VAN TRONG</option>
+                <option value="Chuyển khoản - Vietcombank (Cá nhân)">CK - Vietcombank (Cá nhân) · 0691000375695 · Trần Thị Thơm</option>
+                <option value="Chuyển khoản">Chuyển khoản khác</option>
+                <option value="Thẻ">Thẻ</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Ghi chú</label>
+            <input type="text" id="sd-note" class="input" placeholder="Ghi chú thu/trả công nợ..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-settle-debt')">Hủy</button>
+          <button type="submit" class="btn btn-primary">✔ Xác nhận &amp; Lập phiếu Thu/Chi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REORDER DETAIL & GOODS CHECK-IN -->
+  <div class="modal-backdrop" id="modal-reorder-detail" hidden>
+    <div class="modal" style="max-width:860px;">
+      <div class="modal-header">
+        <h3 id="modal-ro-title">📋 Kiểm tra hàng về theo Phiếu dự trù</h3>
+        <button class="modal-close" onclick="closeModal('modal-reorder-detail')">✕</button>
+      </div>
+      <div id="modal-ro-meta" class="grid-2-tight" style="margin-bottom:12px;font-size:13px;"></div>
+      <div class="table-wrap" style="max-height:380px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Tên thuốc &amp; SKU</th>
+              <th class="num">Tồn hiện tại</th>
+              <th class="num">SL đã đặt</th>
+              <th style="width:120px;">SL thực nhận</th>
+              <th>ĐVT</th>
+              <th class="num">Giá dự kiến</th>
+              <th>Kiểm đếm</th>
+            </tr>
+          </thead>
+          <tbody id="modal-ro-items-body"></tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-reorder-detail')">Đóng</button>
+        <button type="button" class="btn btn-primary" id="modal-ro-import-btn" onclick="applyReorderDetailToImport()">📦 Check xong → Chuyển sang Nhập kho</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CUSTOMER PURCHASE HISTORY -->
+  <div class="modal-backdrop" id="modal-cust-orders" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-cust-orders-title">📜 Lịch sử mua hàng của khách</h3>
+        <button class="modal-close" onclick="closeModal('modal-cust-orders')">✕</button>
+      </div>
+      <div id="cust-orders-summary" class="muted" style="margin-bottom:10px;font-size:13px;"></div>
+      <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Mã HĐ</th>
+              <th>Ngày mua</th>
+              <th>Thuốc đã mua</th>
+              <th class="num">Tổng tiền</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="cust-orders-body"></tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-cust-orders')">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PRINT INVOICE / ORDER DETAIL -->
+  <div class="modal-backdrop" id="modal-invoice" hidden>
+    <div class="modal">
+      <div class="modal-header no-print">
+        <h3 id="modal-print-title">🧾 Hóa đơn bán lẻ &amp; Hướng dẫn sử dụng thuốc</h3>
+        <button class="modal-close" onclick="closeModal('modal-invoice')">✕</button>
+      </div>
+      <div id="invoice-print-area" class="invoice-paper"></div>
+      <div class="modal-footer no-print">
+        <button class="btn btn-secondary" onclick="closeModal('modal-invoice')">Đóng</button>
+        <button class="btn btn-primary" onclick="window.print()">🖨️ In hóa đơn</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT DETAIL -->
+  <div class="modal-backdrop" id="modal-import-detail" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3>📦 Chi tiết phiếu nhập kho</h3>
+        <button class="modal-close" onclick="closeModal('modal-import-detail')">✕</button>
+      </div>
+      <div id="import-detail-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-import-detail')">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BARCODE STICKER PRINTING -->
+  <div class="modal-backdrop" id="modal-barcode" hidden>
+    <div class="modal" style="max-width:920px;">
+      <div class="modal-header no-print">
+        <h3 id="bc-modal-title">🏷️ In tem mã vạch &amp; Tùy chỉnh giá bán</h3>
+        <button class="modal-close" onclick="closeModal('modal-barcode')">✕</button>
+      </div>
+      <div class="no-print" style="margin-bottom:12px;">
+        <div class="row-gap wrap" style="justify-content:space-between;margin-bottom:10px;">
+          <div class="row-gap" style="flex:1;min-width:260px;">
+            <select id="bc-add-med" class="input" style="max-width:340px;"></select>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="addBarcodeItemFromSelect()">+ Thêm SP in tem</button>
+          </div>
+          <div class="row-gap wrap">
+            <button type="button" class="btn btn-ghost btn-xs" onclick="setAllBarcodeQty(1)">Đặt SL = 1</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="restoreAllBarcodeQty()">Đặt theo SL nhập</button>
+            <label class="checkbox-label"><input type="checkbox" id="bc-show-price" checked onchange="renderBarcodePreview()" /> Hiện giá bán</label>
+            <label class="checkbox-label"><input type="checkbox" id="bc-show-lot" checked onchange="renderBarcodePreview()" /> Hiện Lô &amp; HSD</label>
+            <select id="bc-cols" class="input input-sm" style="min-width:130px;" onchange="renderBarcodePreview()">
+              <option value="3">3 tem / hàng (A4)</option>
+              <option value="2">2 tem / hàng (In tem)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;">
+          <table>
+            <thead>
+              <tr>
+                <th style="min-width:230px;">Tên sản phẩm</th>
+                <th class="num" style="width:120px;">Giá nhập</th>
+                <th style="width:140px;">Giá bán (sửa)</th>
+                <th style="width:110px;">Số lượng tem</th>
+                <th style="width:45px;"></th>
+              </tr>
+            </thead>
+            <tbody id="bc-rows-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="barcode-print-area" class="barcode-sheet"></div>
+
+      <div class="modal-footer no-print">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-barcode')">Đóng</button>
+        <button type="button" class="btn btn-emerald" onclick="saveBarcodePrices()">💾 Lưu giá bán mới</button>
+        <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ In tem mã vạch (<span id="bc-total-count">0</span> tem)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BANK QR ZOOM -->
+  <div class="modal-backdrop" id="modal-bank-qr" hidden onclick="if(event.target===this) closeModal('modal-bank-qr')">
+    <div class="modal modal-sm" style="max-width:440px;">
+      <div class="modal-header">
+        <h3>📱 Mã QR Chuyển khoản thanh toán</h3>
+        <button class="modal-close" onclick="closeModal('modal-bank-qr')">✕</button>
+      </div>
+      <div id="bank-qr-modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-bank-qr')">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTH GATE OVERLAY (ĐĂNG NHẬP / ĐỔI CA BẰNG PIN) -->
+  <div class="auth-gate" id="auth-gate" hidden>
+    <div class="auth-card">
+      <div class="auth-head">
+        <div class="brand-logo" style="margin:0 auto 8px;">✚</div>
+        <h2 id="auth-title">ThơmCare · Nhà Thuốc Nguyễn Bàng</h2>
+        <p class="muted" id="auth-subtitle">Chọn tài khoản và nhập mã PIN riêng để mở phần mềm theo phân quyền</p>
+      </div>
+      <div class="auth-accounts-grid" id="auth-accounts-grid"></div>
+      <form onsubmit="submitAuthLogin(event)" class="stack-gap" style="margin-top:10px;">
+        <div class="form-grid-2">
+          <div>
+            <label class="field-label">Tài khoản (Username)</label>
+            <input type="text" id="auth-username" class="input" required placeholder="VD: thom, phuong" autocomplete="username" />
+          </div>
+          <div>
+            <label class="field-label">Mã PIN *</label>
+            <input type="password" id="auth-pin" class="input" required placeholder="Nhập mã PIN..." autocomplete="current-password" />
+          </div>
+        </div>
+        <div class="auth-keypad">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="appendAuthPin('1')">1</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="appendAuthPin('2')">2</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="appendAuthPin('3')">3</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="appendAuthPin('4')">4</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="appendAuthPin('5')">5</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="appendAuthPin('6')">6</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="appendAuthPin('7')">7</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="appendAuthPin('8')">8</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="appendAuthPin('9')">9</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="clearAuthPin(true)">C</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="appendAuthPin('0')">0</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="clearAuthPin(false)">⌫</button>
+        </div>
+        <div id="auth-error" class="muted" style="color:#dc2626;font-size:12.5px;font-weight:600;" hidden></div>
+        <div class="row-gap" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-secondary" id="auth-cancel-btn" onclick="closeAuthSwitchOverlay()" hidden>Quay lại ca hiện tại</button>
+          <button type="submit" class="btn btn-primary" style="flex:1;">🔓 Đăng nhập vào ca</button>
+        </div>
+      </form>
+      <div class="muted" id="auth-demo-hint" style="margin-top:10px;font-size:11.5px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:7px 10px;">
+        💡 PIN mặc định ban đầu: <strong>Chủ</strong> (<code>thom</code> / PIN <code>1234</code>) · <strong>Nhân viên</strong> (<code>phuong</code> / PIN <code>0000</code>). Chủ nhà thuốc <strong>Trần Thơm</strong> có thể thêm nhân viên, đổi PIN &amp; phân quyền trong mục <strong>⚙️ Phân quyền</strong>.
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SHIFT & PERSONAL ACCOUNT -->
+  <div class="modal-backdrop" id="modal-shift-account" hidden onclick="if(event.target===this) closeModal('modal-shift-account')">
+    <div class="modal modal-sm" style="max-width:460px;">
+      <div class="modal-header">
+        <h3>👤 Tài khoản &amp; Ca làm việc</h3>
+        <button class="modal-close" onclick="closeModal('modal-shift-account')">✕</button>
+      </div>
+      <div id="shift-account-summary" style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:12px;"></div>
+      <div class="stack-gap" style="margin-bottom:12px;">
+        <button type="button" class="btn btn-emerald" onclick="checkinSelfToday()">✅ Chấm công vào ca hôm nay</button>
+        <div class="row-gap" style="gap:6px;">
+          <input type="number" step="0.5" min="-8" max="16" id="shift-ot-hours" class="input input-sm" style="width:88px;" value="2" title="Số giờ tăng ca hôm nay" />
+          <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" onclick="reportSelfOvertimeToday()">🕒 Báo tăng ca hôm nay (+giờ)</button>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="closeModal('modal-shift-account'); openAuthSwitchOverlay()">🔄 Đổi ca / Chuyển tài khoản khác</button>
+        <button type="button" class="btn btn-secondary" id="btn-shift-open-settings" onclick="closeModal('modal-shift-account'); switchTab('settings')" hidden>⚙️ Mở Phân quyền &amp; Quản lý nhân viên</button>
+        <button type="button" class="btn btn-danger" onclick="logoutCurrentStaff()">🚪 Đăng xuất &amp; Khóa màn hình</button>
+      </div>
+      <form onsubmit="submitChangeOwnPin(event)" style="border-top:1px solid var(--border);padding-top:10px;">
+        <div class="field-label" style="margin-bottom:6px;">🔑 Đổi mã PIN cá nhân</div>
+        <div class="form-grid-2">
+          <input type="password" id="own-old-pin" class="input input-sm" placeholder="PIN hiện tại" required />
+          <input type="password" id="own-new-pin" class="input input-sm" placeholder="PIN mới (≥ 4 số)" required minlength="4" />
+        </div>
+        <div style="text-align:right;margin-top:8px;">
+          <button type="submit" class="btn btn-secondary btn-xs">Lưu mã PIN mới</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ATTENDANCE CELL DETAIL -->
+  <div class="modal-backdrop" id="modal-att-cell" hidden onclick="if(event.target===this) closeModal('modal-att-cell')">
+    <div class="modal modal-sm" style="max-width:440px;">
+      <div class="modal-header">
+        <h3 id="att-cell-title">📅 Chi tiết chấm công</h3>
+        <button class="modal-close" onclick="closeModal('modal-att-cell')">✕</button>
+      </div>
+      <form onsubmit="submitAttendanceCellModal(event)" class="stack-gap">
+        <input type="hidden" id="att-cell-sid" value="" />
+        <input type="hidden" id="att-cell-date" value="" />
+        <div>
+          <label class="field-label">Trạng thái ngày công</label>
+          <select id="att-cell-status" class="input">
+            <option value="present">✓ Đi làm đủ ngày (8 giờ)</option>
+            <option value="half">½ Làm nửa ngày (4 giờ)</option>
+            <option value="paid_leave">P Nghỉ phép (nguyên lương)</option>
+            <option value="off">✕ Nghỉ không lương</option>
+            <option value="clear">— Xóa chấm công ngày này</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Giờ tăng ca / thiếu giờ (giờ · VD: 2 hoặc -1)</label>
+          <input type="number" step="0.5" min="-8" max="16" id="att-cell-ot" class="input" value="0" oninput="updateAttendanceCellOtPreview()" />
+          <div class="row-gap wrap" style="gap:5px;margin-top:6px;">
+            <button type="button" class="att-preset-chip" onclick="setCellModalOt(0)">0h</button>
+            <button type="button" class="att-preset-chip" onclick="setCellModalOt(0.5)">+0.5h</button>
+            <button type="button" class="att-preset-chip" onclick="setCellModalOt(1)">+1h</button>
+            <button type="button" class="att-preset-chip" onclick="setCellModalOt(1.5)">+1.5h</button>
+            <button type="button" class="att-preset-chip" onclick="setCellModalOt(2)">+2h</button>
+            <button type="button" class="att-preset-chip" onclick="setCellModalOt(3)">+3h</button>
+            <button type="button" class="att-preset-chip" onclick="setCellModalOt(4)">+4h</button>
+            <button type="button" class="att-preset-chip" onclick="setCellModalOt(-1)">−1h (thiếu)</button>
+          </div>
+          <div id="att-cell-ot-preview" class="muted" style="font-size:12px;margin-top:5px;"></div>
+        </div>
+        <div>
+          <label class="field-label">Ghi chú ca làm</label>
+          <input type="text" id="att-cell-note" class="input" placeholder="VD: Trực tăng ca tối..." />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-att-cell')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu chấm công</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: QUICK OVERTIME ENTRY -->
+  <div class="modal-backdrop" id="modal-quick-ot" hidden onclick="if(event.target===this) closeModal('modal-quick-ot')">
+    <div class="modal modal-sm" style="max-width:460px;">
+      <div class="modal-header">
+        <h3>🕒 Chấm công tăng ca nhanh</h3>
+        <button class="modal-close" onclick="closeModal('modal-quick-ot')">✕</button>
+      </div>
+      <form onsubmit="submitQuickOvertimeModal(event)" class="stack-gap">
+        <div class="form-grid-2">
+          <div>
+            <label class="field-label">Nhân viên *</label>
+            <select id="qot-staff" class="input" required onchange="updateQuickOtPreview()"></select>
+          </div>
+          <div>
+            <label class="field-label">Ngày làm tăng ca *</label>
+            <input type="date" id="qot-date" class="input" required />
+          </div>
+        </div>
+        <div>
+          <label class="field-label">Số giờ tăng ca / thiếu giờ (giờ) *</label>
+          <input type="number" step="0.5" min="-8" max="16" id="qot-hours" class="input" value="2" required oninput="updateQuickOtPreview()" />
+          <div class="row-gap wrap" style="gap:5px;margin-top:6px;">
+            <button type="button" class="att-preset-chip" onclick="setQuickOtHours(0.5)">+0.5h</button>
+            <button type="button" class="att-preset-chip" onclick="setQuickOtHours(1)">+1h</button>
+            <button type="button" class="att-preset-chip" onclick="setQuickOtHours(1.5)">+1.5h</button>
+            <button type="button" class="att-preset-chip" onclick="setQuickOtHours(2)">+2h</button>
+            <button type="button" class="att-preset-chip" onclick="setQuickOtHours(3)">+3h</button>
+            <button type="button" class="att-preset-chip" onclick="setQuickOtHours(4)">+4h</button>
+            <button type="button" class="att-preset-chip" onclick="setQuickOtHours(-1)">−1h</button>
+            <button type="button" class="att-preset-chip" onclick="setQuickOtHours(0)">0h (Xóa OT)</button>
+          </div>
+          <div id="qot-preview" style="font-size:12.5px;margin-top:6px;padding:6px 10px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;color:#92400e;"></div>
+        </div>
+        <label class="checkbox-label" style="font-size:12.5px;">
+          <input type="checkbox" id="qot-ensure-present" checked />
+          <span>Tự động chấm ngày làm <strong>✓ (8 giờ)</strong> nếu ngày này chưa chấm công</span>
+        </label>
+        <div>
+          <label class="field-label">Ghi chú tăng ca</label>
+          <input type="text" id="qot-note" class="input" placeholder="VD: Trực quầy tối, kiểm kê hàng, giao đơn muộn..." />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-quick-ot')">Hủy</button>
+          <button type="submit" class="btn btn-primary">💾 Lưu tăng ca</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="imp-med-suggest" class="imp-med-suggest" hidden></div>
+  <div id="imp-unit-suggest" class="imp-med-suggest" style="min-width:180px;" hidden></div>
+  <div id="med-cat-suggest" class="imp-med-suggest" style="z-index:2600;min-width:240px;" hidden></div>
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

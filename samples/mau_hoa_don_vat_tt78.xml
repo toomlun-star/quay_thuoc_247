@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<HDon>
+  <DLHDon>
+    <TTChung>
+      <PBan>2.0.1</PBan>
+      <THDon>Hóa đơn giá trị gia tăng</THDon>
+      <KHMSHDon>1</KHMSHDon>
+      <KHHDon>C26TDH</KHHDon>
+      <SHDon>0004892</SHDon>
+      <NLap>2026-11-26</NLap>
+      <DVTTe>VND</DVTTe>
+      <HTTToan>TM/CK</HTTToan>
+    </TTChung>
+    <NDHDon>
+      <NBan>
+        <Ten>Công ty CP Dược Hậu Giang (DHG)</Ten>
+        <MST>1800156801</MST>
+        <DChi>288 Bis Nguyễn Văn Cừ, An Hòa, Ninh Kiều, Cần Thơ</DChi>
+        <SDThoai>02923891433</SDThoai>
+      </NBan>
+      <NMua>
+        <Ten>Nhà Thuốc Đạt Chuẩn GPP An Tâm</Ten>
+        <MST>0319998888</MST>
+      </NMua>
+      <DSHHDVu>
+        <HHDVu>
+          <STT>1</STT>
+          <THHDVu>Panadol Extra Đỏ (Hộp 180v)</THHDVu>
+          <DVTinh>Hộp</DVTinh>
+          <SLuong>5</SLuong>
+          <DGia>210000</DGia>
+          <TSuat>5%</TSuat>
+          <ThTien>1050000</ThTien>
+          <SoLo>PAN-2611V</SoLo>
+          <HanDung>2028-11-20</HanDung>
+        </HHDVu>
+        <HHDVu>
+          <STT>2</STT>
+          <THHDVu>Oresol 245 (Hộp 20 gói)</THHDVu>
+          <DVTinh>Hộp</DVTinh>
+          <SLuong>10</SLuong>
+          <DGia>66000</DGia>
+          <TSuat>5%</TSuat>
+          <ThTien>660000</ThTien>
+          <SoLo>ORE-2610A</SoLo>
+          <HanDung>2028-06-15</HanDung>
+        </HHDVu>
+        <HHDVu>
+          <STT>3</STT>
+          <THHDVu>Hapacol 650mg (Hộp 100 viên)</THHDVu>
+          <DVTinh>Hộp</DVTinh>
+          <SLuong>4</SLuong>
+          <DGia>92000</DGia>
+          <TSuat>5%</TSuat>
+          <ThTien>368000</ThTien>
+        </HHDVu>
+      </DSHHDVu>
+      <TToan>
+        <TgTCThue>2078000</TgTCThue>
+        <TgTThue>103900</TgTThue>
+        <TgTTTBSo>2181900</TgTTTBSo>
+      </TToan>
+    </NDHDon>
+  </DLHDon>
+</HDon>
