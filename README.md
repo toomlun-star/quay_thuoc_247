@@ -12,3 +12,9 @@ Phần mềm web chạy trực tiếp trên máy tính Windows (thuần Python 3
 ## Tài khoản mặc định
 - **Chủ nhà thuốc:** Trần Thơm (`thom` / PIN `1234`)
 - **Nhân viên bán hàng:** Thu Phương (`phuong` / PIN `0000`)
+
+## Bản chạy trên trình duyệt (GitHub Pages)
+- Địa chỉ: https://toomlun-star.github.io/quay_thuoc_247/ — không cần server: phần mềm Python chạy ngay trong trình duyệt (Pyodide).
+- **Dữ liệu lưu riêng trong từng trình duyệt** (IndexedDB). Máy khác, trình duyệt khác hoặc xóa dữ liệu duyệt web sẽ không thấy dữ liệu này. Bán hàng thật ở quầy vẫn nên dùng bản `Mo_ThomCare.bat`.
+- Mỗi lần push lên `main`, GitHub Actions (`.github/workflows/pages.yml`) chạy test rồi dựng lại trang bằng `python pages/build_site.py`. Không có database nào được đưa lên.
+- Bật một lần: Settings → Pages → Build and deployment → Source: **GitHub Actions**.
