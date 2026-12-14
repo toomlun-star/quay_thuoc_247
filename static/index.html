@@ -423,6 +423,11 @@
                 <div class="row-gap wrap">
                   <select id="inv-stock-filter" class="input input-sm" onchange="renderInventoryTables()">
                     <option value="all">Tất cả sản phẩm</option>
+                    <option value="pt_rx">Thuốc kê đơn (Rx)</option>
+                    <option value="pt_otc">Thuốc không kê đơn</option>
+                    <option value="pt_tpcn">TPCN</option>
+                    <option value="pt_cosmetic">Mỹ phẩm / Dược mỹ phẩm</option>
+                    <option value="pt_supply">Vật tư y tế</option>
                     <option value="in_stock">Còn tồn (&gt; 0)</option>
                     <option value="zero_cost">Thiếu giá nhập (= 0đ)</option>
                     <option value="zero_sale">Chưa có giá bán (= 0đ)</option>
@@ -2194,7 +2199,9 @@
           <div class="row-gap wrap" style="margin-top:4px;gap:14px;">
             <label class="checkbox-label"><input type="radio" name="med-product-type" value="rx" /> Thuốc kê đơn (Rx)</label>
             <label class="checkbox-label"><input type="radio" name="med-product-type" value="otc" checked /> Thuốc không kê đơn</label>
-            <label class="checkbox-label"><input type="radio" name="med-product-type" value="tpcn" /> TPCN (Thực phẩm chức năng)</label>
+            <label class="checkbox-label"><input type="radio" name="med-product-type" value="tpcn" /> TPCN</label>
+            <label class="checkbox-label"><input type="radio" name="med-product-type" value="cosmetic" /> Mỹ phẩm</label>
+            <label class="checkbox-label"><input type="radio" name="med-product-type" value="supply" /> Vật tư y tế</label>
           </div>
         </div>
         <div class="row-gap" style="margin-top:10px;">
@@ -2393,7 +2400,17 @@
               <input type="text" id="edit-os-unit" class="input" required />
             </div>
           </div>
-          <div class="form-grid-2">
+          <div class="form-grid-3">
+            <div>
+              <label class="field-label">Phân loại sản phẩm *</label>
+              <select id="edit-os-product-type" class="input">
+                <option value="rx">Thuốc kê đơn (Rx)</option>
+                <option value="otc">Thuốc không kê đơn</option>
+                <option value="tpcn">TPCN</option>
+                <option value="cosmetic">Mỹ phẩm / Dược mỹ phẩm</option>
+                <option value="supply">Vật tư y tế</option>
+              </select>
+            </div>
             <div>
               <label class="field-label">Nhóm hàng</label>
               <input type="text" id="edit-os-category" class="input" placeholder="VD: Thuốc khác, Vitamin & TPCN..." />

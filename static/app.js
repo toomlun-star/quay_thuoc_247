@@ -740,6 +740,12 @@ function renderProductTypeBadge(m, short = false) {
   if (pt === "tpcn") {
     return `<span class="badge badge-tpcn">TPCN</span>`;
   }
+  if (pt === "cosmetic") {
+    return `<span class="badge badge-cosmetic">Mỹ phẩm</span>`;
+  }
+  if (pt === "supply") {
+    return `<span class="badge badge-supply">${short ? "VTYT" : "Vật tư y tế"}</span>`;
+  }
   return `<span class="badge badge-muted">${short ? "Không Rx" : "Không kê đơn"}</span>`;
 }
 
@@ -849,7 +855,7 @@ function onPosSearchInput() {
             <div style="min-width:0;">
               <div class="pos-drop-title">${esc(m.name)}</div>
               <div class="muted" style="font-size:12px;">
-                ${esc(m.sku)} · ${esc(m.barcode || "")} · ĐVT: <strong>${esc(m.unit)}</strong>${(m.is_rx || m.product_type === "tpcn") ? ` · ${renderProductTypeBadge(m, true)}` : ""}
+                ${esc(m.sku)} · ${esc(m.barcode || "")} · ĐVT: <strong>${esc(m.unit)}</strong>${(m.is_rx || (m.product_type && m.product_type !== "otc")) ? ` · ${renderProductTypeBadge(m, true)}` : ""}
               </div>
             </div>
           </div>
@@ -1999,7 +2005,8 @@ function renderOpeningStockPreview() {
           ...(r.errors || []).map((e) => `<div style="color:#dc2626;font-size:11px;">⛔ ${esc(e)}</div>`),
           ...(r.warnings || []).map((w) => `<div style="color:#b45309;font-size:11px;">⚠️ ${esc(w)}</div>`),
         ].join("");
-        const ptypeLbl = r.product_type === "rx" ? "Kê đơn (Rx)" : r.product_type === "tpcn" ? "TPCN" : "Không kê đơn";
+        const ptypeMap = { rx: "Kê đơn (Rx)", otc: "Không kê đơn", tpcn: "TPCN", cosmetic: "Mỹ phẩm", supply: "Vật tư y tế" };
+        const ptypeLbl = ptypeMap[r.product_type] || "Không kê đơn";
         return `
         <tr style="${hasErr ? "background:#fef2f2;" : hasWarn ? "background:#fffbeb;" : ""}">
           <td>#${r.row_num}</td>
@@ -2182,6 +2189,12 @@ function renderInventoryTables() {
       (m.active_ingredient || "").toLowerCase().includes(q) ||
       (m.category || "").toLowerCase().includes(q);
     if (!matchQ) return false;
+    const pt = ((m.product_type || (m.is_rx ? "rx" : "otc")) + "").toLowerCase();
+    if (f === "pt_rx") return pt === "rx" || !!m.is_rx;
+    if (f === "pt_otc") return pt === "otc" && !m.is_rx;
+    if (f === "pt_tpcn") return pt === "tpcn";
+    if (f === "pt_cosmetic") return pt === "cosmetic";
+    if (f === "pt_supply") return pt === "supply";
     if (f === "in_stock") return Number(m.valid_stock || 0) > 0;
     if (f === "zero_cost") return Number(m.default_import_price || 0) <= 0;
     if (f === "zero_sale") return Number(m.default_sale_price || 0) <= 0;
@@ -2268,6 +2281,8 @@ function openEditOpeningStockModal(medId) {
   document.getElementById("edit-os-sku").value = med.sku || "";
   document.getElementById("edit-os-barcode").value = med.barcode || "";
   document.getElementById("edit-os-unit").value = med.unit || "";
+  const ptEl = document.getElementById("edit-os-product-type");
+  if (ptEl) ptEl.value = (med.product_type || (med.is_rx ? "rx" : "otc")).toLowerCase();
   document.getElementById("edit-os-category").value = med.category || "Thuốc khác";
   document.getElementById("edit-os-min-stock").value = String(med.min_stock ?? 10);
   document.getElementById("edit-os-qty").value = String(Number(med.valid_stock || 0));
@@ -2285,6 +2300,7 @@ async function submitEditOpeningStock(e) {
     sku: document.getElementById("edit-os-sku").value.trim(),
     barcode: document.getElementById("edit-os-barcode").value.trim(),
     unit: document.getElementById("edit-os-unit").value.trim(),
+    product_type: document.getElementById("edit-os-product-type")?.value || "otc",
     category: document.getElementById("edit-os-category").value.trim(),
     min_stock: Number(document.getElementById("edit-os-min-stock").value || 0),
     opening_qty: Number(document.getElementById("edit-os-qty").value || 0),

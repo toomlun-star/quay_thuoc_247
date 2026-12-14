@@ -435,8 +435,13 @@ def create_medicine(conn: sqlite3.Connection, data: dict[str, Any]) -> dict[str,
     conversion_factor = max(1, int(data.get("conversion_factor") or 1))
     barcode = (data.get("barcode") or "").strip()
     raw_type = (data.get("product_type") or "").strip().lower()
-    if raw_type not in ("rx", "otc", "tpcn"):
-        raw_type = "rx" if data.get("is_rx") else "otc"
+    if raw_type not in VALID_PRODUCT_TYPES:
+        if data.get("is_rx"):
+            raw_type = "rx"
+        elif "product_type" in data or "is_rx" in data:
+            raw_type = "otc"
+        else:
+            raw_type = classify_product_by_name(name, data.get("category") or "")[0]
     is_rx_flag = 1 if raw_type == "rx" else 0
 
     cur = conn.execute(
@@ -4411,53 +4416,321 @@ def normalize_unit(raw_unit: Any, default: str = "Cái") -> str:
     return _UNIT_NORMALIZE_MAP.get(low, s)
 
 
-def infer_category_and_prefix(name: str, existing_category: str = "") -> tuple[str, str]:
-    """Classify medicine/product into a readable category + memorable SKU prefix (TH/VT/TP/MP)."""
+VALID_PRODUCT_TYPES = ("rx", "otc", "tpcn", "cosmetic", "supply")
+
+
+def _compile_keywords(keywords: tuple[str, ...]) -> re.Pattern[str]:
+    parts: list[str] = []
+    for k in keywords:
+        if k.startswith("raw:"):
+            parts.append(f"(?:{k[4:]})")
+        else:
+            parts.append(rf"(?<![a-z0-9]){re.escape(k)}(?![a-z0-9])")
+    return re.compile("|".join(parts))
+
+
+_RE_SYRINGE = _compile_keywords((
+    "bom tiem", "bom tieu duong", "kim tiem", "kim lay thuoc", "kim buom", "kim cham cuu",
+    "kim trich mau", "ultra fine", "novofine",
+))
+
+_RE_RX_INJECTION_EXPLICIT = _compile_keywords((
+    "dich truyen", "ong tiem", r"raw:\btiem\b", "cerebrolysin", "efferalgan co",
+    "effer -paramax", "ultracet", "kali clorid", "kalium chloratum", "ringerlactat",
+    "lidocain 10%", "fortrans",
+))
+
+_RE_SUPPLY = _compile_keywords((
+    "bang ca nhan", "bang dinh", "bang keo giay", "urgopore", "urgosyval", "urgosterile", "urgo",
+    "bang thun", "bang chun", "bang co dinh", "dai bo dau goi", "dan co tay", "bang vo trung",
+    "gac phau thuat", "gac cau", "gac ro luoi", "gac xo", "gac plaid", "gac cu au", "gac pt", "gac tt", "ugo tana",
+    "bong bach tuyet", "bong tam con", "bong vien", "bong tai", "bong tam", "tam bong",
+    "bong tay trang", "gang tay", "latex gloves", "mu giay y te",
+    "khau trang", "3d mask", "kf94", "kf 94", "o2 mask", "green o2",
+    "bao cao su", "bcs", "durex", "okamoto", "krabi", "sagami", "muteki", "playah",
+    "gel boi tron", "ritex", "ky gel", "k-y",
+    "que thu", "que test", "thu trung", "test ma tuy", "quick 3", "on call plus", "on call pluss", "on call advance",
+    "may ha", "may huyet ap", "may do huyet ap", "may thu tieu duong", "spo2",
+    "nhiet do thuy ngan", "nhiet do dien tu", "nhiet ke", "panh y te", "keo y te",
+    "tui dung nuoc tieu", "day truyen dich", "song folay", "hop chia thuoc",
+    "cao luoi", "hut mui", "thuoc do chieu cao", "dau rua mui", "binh rua mui",
+    "que de luoi", "tui chuom", "binh xit lanh",
+    "tam chi nha khoa", "chi to nha khoa", "chi nha khoa", "chi luoc", "chi okamura", "oral b", "oraltana",
+    "ban chai danh rang", "ban chai sensodyne",
+    "bvs", "younggirl", "uucare", "doctor care",
+    "mieng dan", "dan ha sot", "cooling sheet", "cool patch", "khan ha sot", "dan giu nhiet",
+    "dan say xe", "dan mun", "zilgo", "salonpas", "salonsip", "ecosip", "tiger balm plaster", "cao dan lanh",
+    "con y te", "con 70", "con 90", "con xit", "con xoa bop", "oxy gia", "asirub", "clinhands",
+    "nacurgo", "multidex",
+    "sterimar", "xit mui ion muoi", "fysoline", "nebusal", "nebial", "humer", "xisat", "novopetie",
+    "vesinh mui", "ve sinh mui", "rua mui", "nacl 0.9%", "nacl 0,9%", "nacl 10ml", "natri 0,9%",
+    "natri clorid", "natriclorid", "vien muoi tinh", "muoi rua mui", "muoi cat linh", "muoi y te",
+    "dksalt", "rua mat novotane", "num ve sinh mui", "clyster", "thut3g", "xit sau rang hikid",
+    "soffell", "anti muoi", "phi van chuyen", "chiet khau thuong mai", "tien thue", "sakamura",
+))
+
+_RE_COSMETIC = _compile_keywords((
+    "sua rua mat", "srm", "cetaphil", "cerave", "nuoc tay trang", "nivea",
+    "dau goi", "dau xa", "dau nguyen goi", "goi nguyen xuan", "goi kho", "asi drybath",
+    "nguyen xuan", "thai duong 7", "td3", "td7", "thorakao", "ad hair",
+    "sua tam", "lactacyd", "saforelle", "intimate", "intima", "femtima", "da huong",
+    "ddvs", "bot ve sinh", "dung dich ve sinh", "vesinh phu nu",
+    "son duong", "lipice", "mat na han quoc", "phim tham dau", "giay tham dau",
+    "kem chong nang", "chong nang", "sunplay", "hydro boost", "johnson", "johnsons", "phan rom",
+    "vaselin", "vaseline", "vasline", "sap ne", "sap duong am", "got sen", "nipcare",
+    "lan khu mui", "lan nach", "xit khu mui", "trapha spray", "etiaxil", "zuchi", "aquaselin",
+    "kem duong", "kem danh rang", "kdr", "sensodyne", "sensosyne", "lacalut", "eucryl", "valentine kem",
+    "nuoc suc mieng", "nuoc sm", "listerine", "listerin", "nsm vskin", "nsm", "smc suc mieng",
+    "derma forte", "megaduo", "gelacmeigel", "sodermix", "dermatix", "hiruscar", "scarz",
+    "contractubex", "tabiseo", "keloid", "scars", "fasthealz", "gel triseo", "gel giam seo",
+    "gel boi da", "kem nghe", "yoosun", "kutieskin", "sudo cream", "diap an nhi", "diep an nhi",
+    "trisula", "yosanob", "xa bong", "ziaja", "acovax", "acnovax",
+    "shintinsof", "shitinsof", "shitisof", "xit ve sinh da", "nasanes",
+    "jasunny", "selsun", "snowclear", "climpirox", "ciclo faha", "danisil", "cromix",
+    "remos xit xua muoi",
+))
+
+_RE_COSMETIC_RX_OVERRIDE = _compile_keywords((
+    "clindamycin", "adapalene", "klenzit", "betamethason", "methylprednisolon",
+))
+
+_RE_RX_ABX = _compile_keywords((
+    "raw:(?<![a-z0-9])amox[a-z0-9]*", "augmentin", "augxicine", "augbactam", "auclatyl", "auclatinyl", "curam", "klamentin", "taromentin",
+    "ampicillin", "cephalexin", "cefuroxim", "cefurovid", "zinnat", "cefixim", "cefixime", "atasic", "mactaxim",
+    "illixime", "cefpodoxim", "cefaclor", "ceclor", "cefprozil", "cefprozin", "pricefil", "cefdinir", "zebacef",
+    "cefpivoxil", "direntab", "ceftibuten", "cefbuten",
+    "azithromycin", "zitromax", "azicine", "pyme azi", "neazi", "zaromax",
+    "clarithromycin", "clarythromycin", "klacid", "clabact",
+    "erythromycin", "erylink", "novomycin",
+    "ciprofloxacin", "ciproflxacin", "ciprobay", "ciprom", "scanax", "savi cipro",
+    "levofloxacin", "tavanic", "maclevo", "cravit", "ofloxacin", "oflovid",
+    "metronidazol", "metronidazole", "flagyl", "naphacogyl", "franrogyl", "rodogyl", "metrogyl",
+    "clindamycin", "dalacin c", "zurer", "lincomycin", "gentamycin", "gentamicin",
+    "tobramycin", "tobrex", "tobradex", "metobra", "tobidex", "maxitrol", "nemydexan", "mepoly", "polydexa",
+    "cloramphenicol", "doxycycline", "doxycyclin", "tetracyclin",
+    "biseptol", "trimeseptol", "penicilin", "penicillin", "bactronil", "derimucin", "atimupicin", "mupirocin",
+    "fucidin", "fusidic", "axcel fucidic", "bactroban",
+    "collydexa", "ileffexime", "griseopulvin", "griseofulvin", "neomezols",
+    "acyclovir std", "acyclovir 200", "acyclovir 400", "acyclovir 800", "acypes", "agiclovir",
+    "tamiflu", "flustad", "oseltamivir",
+    "tenofovir", "diflucan", "pyme fucan", "fluconazol", "sporal", "trifungi", "itraconazol",
+    "neo tergynan", "neo penotran", "polygynax", "miko penotran", "vaginapoly", "tekynan", "valygyno",
+    "vaginax", "gynoflor", "vigirmazole", "silver sulfadiazine", "sliver- liva",
+))
+
+_RE_RX_STEROID_DERMA = _compile_keywords((
+    "methylprednisolon", "methylprednisolone", "medrol", "medlon", "prednisolon", "pred-new", "daleston d",
+    "betamethason", "metasone", "mekocetin", "hydrocortisone", "fucicort", "fucidin h", "gentrisone", "gentridecme",
+    "silkron", "silkeron", "tomax", "dibetalic", "asosalic", "trangala", "daivobet", "xamiol", "momate",
+    "knevate", "demovat", "flucinar", "fluocinolon", "halox", "nirozan", "climvate", "tacropic", "elossy",
+    "flumetholon", "avamys", "pulmicort", "seretide", "hadocort", "bantet", "benzicort", "dermakul", "feramin",
+    "gynofen", "micuten", "neutasol", "calcrem", "furmet", "lifedovate", "protoloc", "alegysal",
+    "klenzit", "azanex", "adapalene", "acnotin", "isotretinoin", "philcomozel", "pesancort", "soslac",
+    "amcilon", "neciomex", "enoti", "bocinor", "topolac", "xifaleld",
+))
+
+_RE_RX_CARDIO_ENDO = _compile_keywords((
+    "amlodipin", "amlor", "stadovas", "nifedipin", "nifephabaco", "nifehexan", "felodipin", "plendil",
+    "lisinopril", "zestril", "lisonorm", "enalapril", "ednyt", "captopril",
+    "coversyl", "coveram", "viacoram", "cozaar", "lostad", "raw:(?<![a-z0-9])exforge[a-z0-9]*",
+    "diovan", "co diovan", "micardis", "twynsta", "telmisartan", "irbesartan", "aprovel",
+    "concor", "bisoprolol", "atenolol", "betaloc", "egilok", "nebilet",
+    "furosemid", "verospiron", "natrilix", "natrixam", "dopegyt", "vastarel", "procoralan", "uperio",
+    "atorvastatin", "lipitor", "lipistad", "lipvar", "rosuvastatin", "crestor", "simvastatin", "lipanthyl",
+    "xarelto", "xabantk", "plavix", "azenmarol", "aspirin 81", "aspirin 81mg", "aspirin 100",
+    "transamin", "medisamin", "blosatin", "devodil", "fluzinstad", "ebitac", "orlistat",
+    "glucophage", "glucovance", "diamicron", "janumet", "jardiance", "xigduo", "metformin",
+    "levothyrox", "berlthyrox", "thyrozol",
+    "allopurinol", "forgout", "febustad", "uloxoric", "colchicin", "cocilone",
+    "xatral", "avodart", "dutased", "viagra", "adagrin", "sildenafil", "sife", "itsup", "walenafil",
+    "adenafil", "welgra", "tadalafil", "spciafil", "loxmen",
+))
+
+_RE_RX_GI = _compile_keywords((
+    "esomeprazol", "nexium", "stadnex", "jiracek", "omeprazol", "omeprazole", "ovac", "opedulox",
+    "pantoloc", "lansoprazol", "lansoprazole", "gastevin", "pariet", "barole", "reprat", "cimetidin",
+    "motilium", "motimilum", "mobium", "domperidon", "metoclopramid", "kanausin", "perimirane",
+    "elthon", "debridat", "debutinat", "meteospasmyl", "dogastrol", "phill urso",
+))
+
+_RE_RX_RESP = _compile_keywords((
+    "ventolin", "berodual", "bambec", "montelukast", "singulair", "montiget", "derdiyok", "leukas",
+))
+
+_RE_RX_PAIN = _compile_keywords((
+    "etoricoxib", "arcoxia", "magrax", "magra", "celecoxib", "celebrex", "zencox", "piroxicam",
+    "meloxicam", "mobic", "meloxboston", "diclofenac", "voltarel", "voltaren 100", "voltaren 75",
+    "dolfenal", "hasanbin",
+))
+
+_RE_RX_NEURO_OB = _compile_keywords((
+    "alaxan", "myonal", "eperison", "waisan", "mydocalm", "mecabamol", "tolperison",
+    "lyrica", "pregabakern", "pegaset", "neurontin", "gabahasan", "neubatel", "amitriptylin",
+    "mirzaten", "seroquel", "zapnex", "grandaxin", "dalekin", "zopistad", "nivalin", "zabavnik",
+    "fopesul", "piracetam", "agicetam", "pracetam", "nootryl", "kacetam", "mekotropyl", "neurocetam",
+    "citi 500", "cavinton", "stugeron", "cinnarizine",
+    "sibetinic", "siberizin", "betaserc", "tanganil 500/5ml",
+    "salgad", "fosamax", "bonasol", "ketosteril", "methylergo",
+    "duphaston", "utrogestan", "cyclogest", "orgametril", "valiera", "progynova", "cyclo progynova",
+    "diane 35", "marvelon", "mercilon", "yasmin", "regulon", "rigevidon", "drosperin",
+    "newchoice", "avalo", "postinor", "estraceptin", "trifeme", "osalte", "myspa",
+))
+
+_RE_TPCN = _compile_keywords((
+    "tpcn", "vitamin", "vitamine", "multivitamin", "vitacap", "vitabon", "aquadetrim", "d3", "k2",
+    "ceelin", "cevit", "berocca", "bequantene", "scanneuron", "neutrivit", "trineuron", "folacid",
+    "canxi", "calcium", "canxinano", "canxifishel", "calcimin", "calkid", "ostelin", "nextg cal",
+    "briozcal", "corbie", "corbiere", "pozocal", "bc complex", "ascorbic",
+    "osteflex", "glucosamin", "glucosamine", "min flex", "viartril", "piascledin", "althax",
+    "zinc", "zin c", "farzincol", "novozine", "eurozinc", "atp -znkid", "conipa", "kem biotin", "kem vpc",
+    "fero", "fogyma", "ferricure", "chely ferr", "tardyferon", "hemopoly", "fe - in", "duvita",
+    "magie", "magne", "magesium", "magnesi", "magnesium", "mgb6", "doppelherz", "3b", "vista-b", "enervon",
+    "upsa c", "plusssz", "sui bolero", "yo vital", "c sui", "cadimin", "b complex c", "vita c",
+    "keo deo", "keo c", "keo com", "keo gung", "keo trung", "keo ngam", "sensa cool",
+    "omega", "dha", "dau ca", "vinaga", "alaska", "blackmores", "enat 400", "selen plus",
+    "collagen", "biotin", "l-cystine", "l _ cystine", "glutathion", "enzicoba", "ubih", "ubiheal", "coenzym",
+    "yen sao", "sam nhung", "alipas", "rocket", "bao xuan", "xtraman", "trueman", "true man",
+    "an than", "ngu ngon", "sleep night", "sleepmax", "mimosa", "rotunda", "stilux", "trasleepy",
+    "bo than kinh", "an tam ngu ngon", "de ngu",
+    "hoat huyet", "bo nao", "ginkgo", "huginko", "otiv", "cebraton", "dasbrain", "olive", "nadogink",
+    "nadocolin", "cholina", "double care", "tuan hoan nao", "vuong nao khang", "vuong tam an",
+    "kim thinh", "ha ap ich nhan", "thang ap", "mo mau tam binh", "diabetna", "dk-betics",
+    "bonidiabet", "td care", "an duong glucose", "blood sugar", "diasu bet", "boni vein", "aqua vein",
+    "boni men", "boni seal", "boni smok",
+    "bo gan", "giai doc gan", "boganic", "anbaliv", "silymarin", "silygamma", "silygin", "hepamax",
+    "hepasyzin", "livosil", "iganin", "eganin", "fortec", "ca gai leo", "diep ha chau", "cumargold",
+    "trinh nu hoang cung", "hoang cung trinh nu", "giai ruou", "ich mau", "bao khi khang",
+    "vien khop", "vien gout", "vinaguut", "dai trang tam binh", "dai trang nam duoc",
+    "trang phuc linh", "khuong thao dan", "cot thoai vuong", "ich than vuong", "ich tam khang",
+    "ich nieu khang", "kim dom khang", "vuong nieu", "hoan nieu vuong", "khang vi tue linh",
+    "binh vi", "trang vi khang", "an nhiet vuong", "hoan quy ty", "thap toan dai bo",
+    "ba giang", "ha thu o", "luc vi", "loi sua", "cai sua", "koras", "an kinh bo huyet",
+    "dieu kinh ich huyet", "bo huyet dieu kinh", "bonnew",
+    "midu menaq7", "procare", "ova q1", "activfertil", "lady balance", "ladyformine", "wonderful women",
+    "neubria", "optibac", "livecool", "livespo", "lvivesanfo", "lactomin", "bio acimin", "bio-acimin",
+    "antibio", "enter probio", "enter will", "entero gran", "men vi sinh", "men tieu hoa", "men phu khoa",
+    "inoprotics", "korea 7 enzyme", "bifisanfo",
+    "fiberuni", "chat xo", "nippikid", "pediakid", "philatop", "philaatk", "beejoko",
+    "thymozin", "thymobilin", "thymo atk", "keo ong", "tigerbee", "speckid", "d'life", "suveal",
+    "sua recova", "che sam", "che thanh nhiet", "actiso", "acitso", "dong trung", "mat ong",
+    "dizzo", "pharkavita", "tanakan", "homtamin", "ginseng", "gingseng", "vingseng", "prostate",
+    "xmas candy", "malisa", "abu adi", "abu abi", "rutin", "timbov", "beetamin", "vita3b",
+    "siro an ngon", "siro an ngu", "bo phoi", "an bao", "tottri", "cotri pro", "hemoclin", "proctolog", "proctogel",
+    "vinahen", "duong glucose", "nucleo", "bonlutin", "tiducap", "long huyet", "an thao",
+    "dipartate", "saffron", "caduva", "kosava", "vita queen", "xomin", "king speed", "nqv- daily",
+    "pino", "eric 30v", "ginki", "pablo", "su - tm", "cqc -", "best gsv", "jointmeno", "subaba", "ares",
+    "vita eyes", "bilomag", "acnacare", "central premium", "ladocare", "tobigold", "siliver plus",
+    "tonigin", "vinafolin", "dan sam tam that", "tametop", "cebrium", "mezathin",
+    "lasam", "bo mat", "sang mat", "cao cay gam", "kim tien thao", "thien su ho tam dan", "estromineral",
+    "vuong hoat", "viganam", "protri extra", "alpha babytrim", "mach vanh", "didicera",
+    "spots drink", "ion drink", "oze sports", "pocari", "bu dien giai",
+))
+
+_RE_TPCN_ACCENTED_RAW = re.compile(r"(?<![a-z0-9\u00c0-\u1ef9])(?:kẽm|sắt|trà)(?![a-z0-9\u00c0-\u1ef9])")
+
+_RE_OTC_PAIN = _compile_keywords((
+    "paracetamol", "panadol", "hapacol", "efferalgan", "paralmax", "glotadol", "phaanedol",
+    "phazandol", "falgankid", "mexcold", "sara", "tiffy", "decolgen", "ameflu", "rhumenol",
+    "atussin", "adkold", "coldacmin", "biviflu", "cam xuyen huong", "cam cum", "vingen",
+    "ibuprofen", "brufen", "mofen", "pacemin", "aspirin ph8", "pabemin",
+))
+
+_RE_OTC_RESP_EYE_ENT = _compile_keywords((
+    "acetylcystein", "acemuc", "exomuc", "acc", "stacytine", "ambroxol", "halixol", "repixon",
+    "befabrol", "bromhexin", "bisolvon", "terpin", "haterpin", "theralene", "alimemazin", "atilen", "atilene",
+    "loratadin", "loratadine", "lorabipha", "clarityne", "ayale", "hysdin",
+    "cetirizin", "cetirizine", "zytec", "kacerin",
+    "fexofenadin", "telfast", "telfor", "xonatrix", "agimfast", "desloratadin", "aerius", "rinofil",
+    "clorpheniramin", "chlorpheniramine", "bilastin", "bilaxten", "rupafin", "xyzal",
+    "strepsils", "strepsil", "dorithricin", "difflam", "tyrotab", "prostamed", "la han qua", "bach bo",
+    "prospan", "bao thanh", "ich nhi", "bo phe", "ich phe khang", "bao phe nhi",
+    "eugica", "euginga", "eucas", "heviho", "slaska", "methorphan", "methophan", "novocough", "babycough",
+    "naphazolin", "otrivin", "coldi b", "jazxylo", "xylogen", "otilin", "dophazolin", "sinus", "hadoxyl",
+    "xit hong", "ngam ho", "ho astex", "ho ph", "thuoc ho", "coje ho", "tanacol", "siroho", "siro ho",
+    "sos cough", "metro ho", "kien phe", "thien mai", "sotstop", "thong xoang", "an xoang", "zecacool",
+    "zenko", "softkids", "xit mui momisee", "mucome",
+    "osla", "v.rohto", "vrohto", "eyelight", "sanlein", "sancoba", "systane", "refresh tears", "greelux",
+    "liposic", "vismed", "efticol", "kary uni", "gilan", "hyranplus", "tearbalan", "eyegel", "eyetamin",
+    "myovit", "ophtic", "otipax", "otic", "otinax", "ong hit sao vang", "ong hit duoc lieu", "ohite",
+    "nhiet mieng", "kamizetap", "kaminzetad", "kamistad", "oracortia", "aqua care nano bac", "bozypaine",
+    "medoral",
+))
+
+_RE_OTC_GI = _compile_keywords((
+    "berberin", "berberine", "ber duong", "loperamid", "loperamide", "imodium", "lopran", "flamipio",
+    "lopradium", "smecta", "oresol", "gaviscon", "phosphalugel", "yumangel", "forlax", "duphalac",
+    "bisacodyl", "sorbitol", "espumisan", "albendazol", "mebendazol", "mebendazole", "fugacar",
+    "zenitik", "azoltel", "lodegald", "hidrasec", "carbogo", "than hoat", "microclismi",
+    "enterogermina", "biolac", "biolactomin", "biosuptyl", "lacteol", "bioflora", "alumimax",
+    "trimafort", "gellux", "sanfolugel", "meza", "mezapulgit", "kremil", "trymo", "gastromoti",
+    "koras da day", "da day ht maxx", "maltagit", "novolax", "buscopan",
+    "moc hoa trang", "nabicar", "ovalax", "no spa", "no-spa", "nospa", "alverin",
+    "spas-agi", "nhuan tao", "gynapax", "giun", "asigastrogit", "bacillus", "biotic clausii",
+    "nystatin", "nyst com", "atropin", "gerdogyl", "midasol", "mictablue", "domitazol",
+))
+
+
+def _sku_prefix_for_type(ptype: str) -> str:
+    return {"supply": "VT", "cosmetic": "MP", "tpcn": "TP"}.get(ptype, "TH")
+
+
+def classify_product_by_name(name: str, existing_category: str = "") -> tuple[str, str, str]:
+    """Return (product_type, category, sku_prefix) for any Vietnamese pharmacy item name.
+
+    product_type is one of: 'rx', 'otc', 'tpcn', 'cosmetic', 'supply'.
+    """
+    raw = str(name or "").strip()
     cat_clean = str(existing_category or "").strip()
-    s = _excel.strip_vi_accents(name or "")
-    vt_kw = (
-        "bom ", "kim tiem", "bong ", "gac ", "bang keo", "urgo", "khau trang", "bao cao su", "bcs",
-        "nuoc muoi", "natri clorid", "oxy gia", "povidon", "con ", "que thu", "nhiet ke", "gang tay",
-        "mieng dan", "day truyen", "ong hut", "kep ", "tam bong", "binh sua", "num ti", "ro luoi",
-        "dung dich ve sinh", "clyster", "thut ", "xong ", "xit mui muoi", "sterimar",
-    )
-    mp_kw = (
-        "sua rua mat", "kem duong", "chong nang", "serum", "toner", "tay trang", "dau goi", "dau xa",
-        "sua tam", "xit khoang", "son ", "mat na", "tri mun", "duong am", "duong da", "lan nach",
-        "xit nach", "cham soc da", "kem ne", "kem boi da liu", "giam tham", "body ", "lotion",
-    )
-    tp_kw = (
-        "vitamin", "tpcn", "kem ", "zinc", "zin c", "canxi", "calcium", "sat ", "iron", "omega", "dha",
-        "d3", "k2", "yen ", "sam ", "dong trung", "ginkgo", "bo nao", "hoat huyet", "bo gan", "mat gan",
-        "men vi sinh", "men tieu hoa", "probio", "collagen", "glucosamin", "tang de khang", "siro an ngon",
-        "nhuy hoa", "tinh dau", "dau ca", "bo mat", "bo phoi", "dau gac", "magie", "b6", "b1 ", "3b",
-    )
+    s = _excel.strip_vi_accents(raw)
+
+    if _RE_SYRINGE.search(s):
+        return "supply", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Vật tư y tế"), "VT"
+    if _RE_RX_INJECTION_EXPLICIT.search(s):
+        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Thuốc kê đơn khác"), "TH"
+    if _RE_SUPPLY.search(s):
+        return "supply", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Vật tư y tế"), "VT"
+    if _RE_COSMETIC.search(s) and not _RE_COSMETIC_RX_OVERRIDE.search(s):
+        return "cosmetic", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Dược mỹ phẩm"), "MP"
+    if _RE_RX_ABX.search(s):
+        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Kháng sinh"), "TH"
+    if "acyclovir" in s and not ("5g" in s or "2g" in s or "cream" in s or "tube" in s or "bo" in s):
+        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Kháng sinh"), "TH"
+    if _RE_RX_STEROID_DERMA.search(s):
+        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Corticoid & Da liễu Rx"), "TH"
+    if _RE_RX_CARDIO_ENDO.search(s):
+        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Tim mạch - Tiểu đường"), "TH"
+    if _RE_RX_GI.search(s):
+        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Tiêu hóa Rx"), "TH"
+    if _RE_RX_RESP.search(s):
+        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Hô hấp Rx"), "TH"
+    if _RE_RX_PAIN.search(s):
+        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Giảm đau - Kháng viêm Rx"), "TH"
+    if _RE_RX_NEURO_OB.search(s):
+        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Thần kinh - Nội tiết Rx"), "TH"
+    if _RE_OTC_GI.search(s):
+        return "otc", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Tiêu hóa"), "TH"
+    if _RE_OTC_PAIN.search(s):
+        return "otc", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Giảm đau - Hạ sốt"), "TH"
+    if _RE_OTC_RESP_EYE_ENT.search(s):
+        return "otc", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Dị ứng - Hô hấp"), "TH"
+    if _RE_TPCN.search(s) or (_RE_TPCN_ACCENTED_RAW.search(raw.lower()) and "kem oxyd" not in s):
+        return "tpcn", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Vitamin & TPCN"), "TP"
+
     if cat_clean:
         clow = _excel.strip_vi_accents(cat_clean)
-        if "vat tu" in clow:
-            return cat_clean, "VT"
+        if "vat tu" in clow or "tbyt" in clow:
+            return "supply", cat_clean, "VT"
         if "my pham" in clow:
-            return cat_clean, "MP"
+            return "cosmetic", cat_clean, "MP"
         if "vitamin" in clow or "tpcn" in clow or "bo sung" in clow:
-            return cat_clean, "TP"
-        if cat_clean != "Thuốc khác":
-            return cat_clean, "TH"
+            return "tpcn", cat_clean, "TP"
+    return "otc", (cat_clean or "Thuốc khác"), "TH"
 
-    if any(k in s for k in vt_kw):
-        return cat_clean or "Vật tư y tế", "VT"
-    if any(k in s for k in mp_kw):
-        return cat_clean or "Dược mỹ phẩm", "MP"
-    if any(k in s for k in tp_kw):
-        return cat_clean or "Vitamin & TPCN", "TP"
-    if any(k in s for k in ("amox", "augmentin", "cefix", "cefuro", "azithro", "cipro", "klamentin", "khang sinh")):
-        return cat_clean or "Kháng sinh", "TH"
-    if any(k in s for k in ("paracetamol", "panadol", "efferalgan", "hapacol", "ibuprofen", "ha sot", "giam dau")):
-        return cat_clean or "Giảm đau - Hạ sốt", "TH"
-    if any(k in s for k in ("da day", "omeprazol", "pantoprazol", "berberin", "oresol", "smecta", "tieu hoa", "entero")):
-        return cat_clean or "Tiêu hóa", "TH"
-    if any(k in s for k in ("ho ", "cam cum", "di ung", "loratadin", "cetirizin", "desloratadin", "viem mui", "siro ho")):
-        return cat_clean or "Dị ứng - Hô hấp", "TH"
-    return cat_clean or "Thuốc khác", "TH"
+
+def infer_category_and_prefix(name: str, existing_category: str = "") -> tuple[str, str]:
+    """Classify medicine/product into a readable category + memorable SKU prefix (TH/VT/TP/MP)."""
+    _, category, sku_pfx = classify_product_by_name(name, existing_category)
+    return category, sku_pfx
 
 
 def next_readable_sku(conn: sqlite3.Connection, prefix: str, used_skus: set[str] | None = None) -> str:
@@ -4486,14 +4759,23 @@ def next_readable_sku(conn: sqlite3.Connection, prefix: str, used_skus: set[str]
         cand_num += 1
 
 
-def _normalize_product_type_cell(raw_val: Any) -> str:
+def _normalize_product_type_cell(raw_val: Any, name: str = "", category: str = "") -> str:
     s = _excel.strip_vi_accents(str(raw_val or ""))
-    if not s:
-        return "otc"
-    if "tpcn" in s or "thuc pham" in s or "bo sung" in s:
-        return "tpcn"
-    if s in ("rx", "ke don", "1", "true", "co") or "ke don" in s and "khong" not in s:
-        return "rx"
+    if s:
+        if s in VALID_PRODUCT_TYPES:
+            return s
+        if "vat tu" in s or "tbyt" in s or s in ("vt", "vtyt"):
+            return "supply"
+        if "my pham" in s or "duoc my pham" in s or s == "mp":
+            return "cosmetic"
+        if "tpcn" in s or "thuc pham" in s or "bo sung" in s:
+            return "tpcn"
+        if s in ("rx", "ke don", "1", "true", "co") or ("ke don" in s and "khong" not in s):
+            return "rx"
+        if "khong ke don" in s or s == "otc":
+            return "otc"
+    if name:
+        return classify_product_by_name(name, category)[0]
     return "otc"
 
 
@@ -4560,8 +4842,9 @@ def parse_opening_stock_file(conn: sqlite3.Connection, data: dict[str, Any]) -> 
 
         active_ingredient = str(_cell(r, "active_ingredient") or "").strip()
         raw_cat = str(_cell(r, "category") or "").strip()
-        category, sku_pfx = infer_category_and_prefix(name, raw_cat)
-        product_type = _normalize_product_type_cell(_cell(r, "product_type"))
+        auto_ptype, category, sku_pfx = classify_product_by_name(name, raw_cat)
+        raw_ptype_cell = str(_cell(r, "product_type") or "").strip()
+        product_type = _normalize_product_type_cell(raw_ptype_cell, name, category) if raw_ptype_cell else auto_ptype
         raw_base_unit = str(_cell(r, "base_unit") or "").strip()
         raw_imp_unit = str(_cell(r, "import_unit") or "").strip()
         conv = max(1, int(round(_excel.parse_flexible_number(_cell(r, "conversion_factor"), 1.0))))
@@ -4627,8 +4910,8 @@ def parse_opening_stock_file(conn: sqlite3.Connection, data: dict[str, Any]) -> 
             "barcode": matched["barcode"] if matched and matched["barcode"] else barcode,
             "name": matched["name"] if matched else name,
             "active_ingredient": active_ingredient or (matched["active_ingredient"] if matched else ""),
-            "category": category if raw_cat else (matched["category"] if matched else category),
-            "product_type": product_type if str(_cell(r, "product_type") or "").strip() else (matched["product_type"] if matched else ("tpcn" if sku_pfx == "TP" else "otc")),
+            "category": category if raw_cat else (matched["category"] if matched and matched["category"] != "Thuốc khác" else category),
+            "product_type": product_type if raw_ptype_cell else (matched["product_type"] if matched else auto_ptype),
             "base_unit": base_unit,
             "import_unit": import_unit,
             "conversion_factor": conv,
@@ -4743,8 +5026,8 @@ def commit_opening_stock(conn: sqlite3.Connection, data: dict[str, Any], staff_n
 
             base_unit = normalize_unit(it.get("base_unit"), default="Hộp")
             import_unit = normalize_unit(it.get("import_unit"), default=base_unit) if it.get("import_unit") else base_unit
-            category, sku_pfx = infer_category_and_prefix(name, str(it.get("category") or "").strip())
-            ptype = _normalize_product_type_cell(it.get("product_type"))
+            auto_ptype, category, sku_pfx = classify_product_by_name(name, str(it.get("category") or "").strip())
+            ptype = _normalize_product_type_cell(it.get("product_type"), name, category) if str(it.get("product_type") or "").strip() else auto_ptype
             is_rx = 1 if ptype == "rx" else 0
             min_stock = max(1, int(it.get("min_stock") or 10))
             active_ing = str(it.get("active_ingredient") or "").strip()
@@ -4864,6 +5147,14 @@ def update_medicine_opening_stock(
 
     unit = normalize_unit(data.get("unit") if data.get("unit") is not None else med["unit"], default=med["unit"])
     category = str(data.get("category") if data.get("category") is not None else med["category"]).strip() or med["category"]
+    raw_ptype = data.get("product_type")
+    if raw_ptype is not None and str(raw_ptype).strip():
+        product_type = _normalize_product_type_cell(raw_ptype, name, category)
+    elif data.get("is_rx") is not None:
+        product_type = "rx" if data.get("is_rx") else (med["product_type"] if med["product_type"] != "rx" else "otc")
+    else:
+        product_type = med["product_type"] or "otc"
+    is_rx_flag = 1 if product_type == "rx" else 0
     min_stock = max(0, int(round(float(data.get("min_stock") if data.get("min_stock") is not None else med["min_stock"]))))
 
     raw_imp = data.get("import_price") if data.get("import_price") is not None else data.get("default_import_price")
@@ -4908,10 +5199,10 @@ def update_medicine_opening_stock(
         conn.execute("INSERT OR IGNORE INTO medicine_categories (name, created_at) VALUES (?, ?)", (category, now_str))
         conn.execute(
             """UPDATE medicines
-               SET sku = ?, barcode = ?, name = ?, unit = ?, category = ?, min_stock = ?,
-                   default_import_price = ?, default_sale_price = ?
+               SET sku = ?, barcode = ?, name = ?, unit = ?, category = ?, product_type = ?, is_rx = ?,
+                   min_stock = ?, default_import_price = ?, default_sale_price = ?
                WHERE id = ?""",
-            (sku, barcode or med["barcode"], name, unit, category, min_stock, import_price, sale_price, med_id),
+            (sku, barcode or med["barcode"], name, unit, category, product_type, is_rx_flag, min_stock, import_price, sale_price, med_id),
         )
 
         # Find latest valid batch (or latest batch overall) to represent adjusted opening stock

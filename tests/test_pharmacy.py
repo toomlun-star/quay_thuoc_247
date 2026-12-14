@@ -1705,6 +1705,80 @@ class PharmacySystemTests(unittest.TestCase):
         _, fin_after = self._req("/api/finance")
         self.assertEqual(len(fin_after["entries"]), len(fin_before["entries"]))
 
+    def test_35_five_way_product_type_classification(self):
+        # Verify 5-way heuristic classifier across all 5 categories without substring traps
+        cases = [
+            ("Augmentin 625mg", "rx"),
+            ("Betamethason 30 g", "rx"),
+            ("Waisan Eperison 50mg", "rx"),
+            ("Panadol extra", "otc"),
+            ("Gaviscon 10ml", "otc"),
+            ("Povidine Povidon iod 10% sát khuẩn lọ 90ml", "otc"),
+            ("Conipa ( Kẽm )", "tpcn"),
+            ("Vitamin 3B Gold", "tpcn"),
+            ("Sữa rửa mặt Cetaphil", "cosmetic"),
+            ("Kem đánh răng Ngọc Châu 100g", "cosmetic"),
+            ("Bơm tiêm 5ml", "supply"),
+            ("Bao cao su Durex Fetherlite", "supply"),
+        ]
+        for name, expected_pt in cases:
+            pt, _, _ = services.classify_product_by_name(name)
+            self.assertEqual(pt, expected_pt, f"Expected {expected_pt} for '{name}', got {pt}")
+
+        # Verify POST /api/medicines supports cosmetic & supply
+        s_cos, cos = self._req(
+            "/api/medicines",
+            method="POST",
+            body={
+                "sku": "MP9001",
+                "name": "Sữa rửa mặt Cetaphil 125ml",
+                "category": "Dược mỹ phẩm",
+                "unit": "Chai",
+                "product_type": "cosmetic",
+                "default_import_price": 120000,
+                "default_sale_price": 150000,
+            },
+        )
+        self.assertEqual(s_cos, 201)
+        self.assertEqual(cos["product_type"], "cosmetic")
+        self.assertEqual(cos["is_rx"], 0)
+
+        s_sup, sup = self._req(
+            "/api/medicines",
+            method="POST",
+            body={
+                "sku": "VT9001",
+                "name": "Bơm tiêm 5ml",
+                "category": "Vật tư y tế",
+                "unit": "Chiếc",
+                "product_type": "supply",
+                "default_import_price": 1000,
+                "default_sale_price": 2000,
+            },
+        )
+        self.assertEqual(s_sup, 201)
+        self.assertEqual(sup["product_type"], "supply")
+        self.assertEqual(sup["is_rx"], 0)
+
+        # Verify PUT /api/medicines/<id>/opening-stock can switch between all 5 product_type values
+        s_up1, up1 = self._req(
+            f"/api/medicines/{sup['id']}/opening-stock",
+            method="PUT",
+            body={"product_type": "rx", "opening_qty": 10},
+        )
+        self.assertEqual(s_up1, 200)
+        self.assertEqual(up1["product_type"], "rx")
+        self.assertEqual(up1["is_rx"], 1)
+
+        s_up2, up2 = self._req(
+            f"/api/medicines/{sup['id']}/opening-stock",
+            method="PUT",
+            body={"product_type": "supply"},
+        )
+        self.assertEqual(s_up2, 200)
+        self.assertEqual(up2["product_type"], "supply")
+        self.assertEqual(up2["is_rx"], 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
