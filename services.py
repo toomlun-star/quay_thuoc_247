@@ -4434,10 +4434,10 @@ _RE_SYRINGE = _compile_keywords((
     "kim trich mau", "ultra fine", "novofine",
 ))
 
-_RE_RX_INJECTION_EXPLICIT = _compile_keywords((
+_RE_RX_EXPLICIT = _compile_keywords((
     "dich truyen", "ong tiem", r"raw:\btiem\b", "cerebrolysin", "efferalgan co",
     "effer -paramax", "ultracet", "kali clorid", "kalium chloratum", "ringerlactat",
-    "lidocain 10%", "fortrans",
+    "lidocain 10%", "fortrans", "ketosteril",
 ))
 
 _RE_SUPPLY = _compile_keywords((
@@ -4494,7 +4494,40 @@ _RE_COSMETIC_RX_OVERRIDE = _compile_keywords((
     "clindamycin", "adapalene", "klenzit", "betamethason", "methylprednisolon",
 ))
 
-_RE_RX_ABX = _compile_keywords((
+_RE_ANTIVIRAL_RX = _compile_keywords(("acypes", "agiclovir", "tamiflu", "flustad", "oseltamivir", "tenofovir"))
+_RE_ANTIVIRAL_OTC = _compile_keywords(("mediclovir", "avircrem"))
+
+_RE_ANTIFUNGAL_RX = _compile_keywords(("diflucan", "pyme fucan", "fluconazol", "sporal", "trifungi", "itraconazol", "griseopulvin", "griseofulvin"))
+_RE_ANTIFUNGAL_OTC = _compile_keywords(("ketoconazol", "ketoconazole", "nizoral", "canesten", "clotrimazol", "terbinafin", "terbiskin", "ciclopirox", "nystatin", "nyst com", "con hac lao", "asa"))
+
+_RE_OBGYN_RX = _compile_keywords((
+    "neo tergynan", "neo penotran", "polygynax", "miko penotran", "vaginapoly", "tekynan", "valygyno",
+    "vaginax", "gynoflor", "vigirmazole", "methylergo",
+    "duphaston", "utrogestan", "cyclogest", "orgametril", "valiera", "progynova", "cyclo progynova",
+    "diane 35", "marvelon", "mercilon", "yasmin", "regulon", "rigevidon", "drosperin",
+    "newchoice", "avalo", "postinor", "estraceptin", "trifeme", "osalte", "myspa",
+))
+_RE_OBGYN_OTC = _compile_keywords(("canday dat", "chimitol", "gynofar", "novofemi"))
+
+_RE_ENT_EYE_RX = _compile_keywords((
+    "cravit", "tobrex", "tobradex", "maxitrol", "oflovid", "ileffexime", "tetracyclin 1% mo tra mat",
+    "collydexa", "nemydexan", "mepoly", "polydexa", "metobra", "tobidex", "flumetholon",
+    "hadocort d", "avamys", "elossy", "alegysal", "neomezols", "gentamycin", "tobramycin",
+))
+
+_RE_DERMA_RX = _compile_keywords((
+    "fucidin", "fusidic", "axcel fucidic", "bactroban", "bactronil", "derimucin", "atimupicin", "mupirocin",
+    "silver sulfadiazine", "sliver- liva", "maxxacne c", "clindamycin 1%",
+    "betamethason", "fucicort", "fucidin h", "gentrisone", "gentridecme", "silkron", "silkeron",
+    "tomax", "dibetalic", "asosalic", "trangala", "daivobet", "xamiol", "momate", "knevate", "demovat",
+    "flucinar", "fluocinolon", "halox", "nirozan", "climvate", "tacropic", "hadocort", "bantet",
+    "benzicort", "dermakul", "feramin", "gynofen", "micuten", "neutasol", "calcrem", "furmet",
+    "lifedovate", "protoloc", "hydrocortisone", "klenzit", "azanex", "adapalene", "acnotin",
+    "isotretinoin", "philcomozel", "pesancort", "soslac", "amcilon", "neciomex", "enoti",
+    "bocinor", "topolac", "xifaleld",
+))
+
+_RE_ABX_SYSTEMIC_RX = _compile_keywords((
     "raw:(?<![a-z0-9])amox[a-z0-9]*", "augmentin", "augxicine", "augbactam", "auclatyl", "auclatinyl", "curam", "klamentin", "taromentin",
     "ampicillin", "cephalexin", "cefuroxim", "cefurovid", "zinnat", "cefixim", "cefixime", "atasic", "mactaxim",
     "illixime", "cefpodoxim", "cefaclor", "ceclor", "cefprozil", "cefprozin", "pricefil", "cefdinir", "zebacef",
@@ -4503,33 +4536,27 @@ _RE_RX_ABX = _compile_keywords((
     "clarithromycin", "clarythromycin", "klacid", "clabact",
     "erythromycin", "erylink", "novomycin",
     "ciprofloxacin", "ciproflxacin", "ciprobay", "ciprom", "scanax", "savi cipro",
-    "levofloxacin", "tavanic", "maclevo", "cravit", "ofloxacin", "oflovid",
-    "metronidazol", "metronidazole", "flagyl", "naphacogyl", "franrogyl", "rodogyl", "metrogyl",
-    "clindamycin", "dalacin c", "zurer", "lincomycin", "gentamycin", "gentamicin",
-    "tobramycin", "tobrex", "tobradex", "metobra", "tobidex", "maxitrol", "nemydexan", "mepoly", "polydexa",
-    "cloramphenicol", "doxycycline", "doxycyclin", "tetracyclin",
-    "biseptol", "trimeseptol", "penicilin", "penicillin", "bactronil", "derimucin", "atimupicin", "mupirocin",
-    "fucidin", "fusidic", "axcel fucidic", "bactroban",
-    "collydexa", "ileffexime", "griseopulvin", "griseofulvin", "neomezols",
-    "acyclovir std", "acyclovir 200", "acyclovir 400", "acyclovir 800", "acypes", "agiclovir",
-    "tamiflu", "flustad", "oseltamivir",
-    "tenofovir", "diflucan", "pyme fucan", "fluconazol", "sporal", "trifungi", "itraconazol",
-    "neo tergynan", "neo penotran", "polygynax", "miko penotran", "vaginapoly", "tekynan", "valygyno",
-    "vaginax", "gynoflor", "vigirmazole", "silver sulfadiazine", "sliver- liva",
+    "levofloxacin", "tavanic", "maclevo", "ofloxacin",
+    "metronidazol", "metronidazole", "flagyl", "naphacogyl", "franrogyl", "rodogyl", "metrogyl", "gerdogyl",
+    "clindamycin", "dalacin c", "zurer", "lincomycin", "cloramphenicol", "doxycycline", "doxycyclin",
+    "tetracyclin", "biseptol", "trimeseptol", "penicilin", "penicillin",
 ))
 
-_RE_RX_STEROID_DERMA = _compile_keywords((
-    "methylprednisolon", "methylprednisolone", "medrol", "medlon", "prednisolon", "pred-new", "daleston d",
-    "betamethason", "metasone", "mekocetin", "hydrocortisone", "fucicort", "fucidin h", "gentrisone", "gentridecme",
-    "silkron", "silkeron", "tomax", "dibetalic", "asosalic", "trangala", "daivobet", "xamiol", "momate",
-    "knevate", "demovat", "flucinar", "fluocinolon", "halox", "nirozan", "climvate", "tacropic", "elossy",
-    "flumetholon", "avamys", "pulmicort", "seretide", "hadocort", "bantet", "benzicort", "dermakul", "feramin",
-    "gynofen", "micuten", "neutasol", "calcrem", "furmet", "lifedovate", "protoloc", "alegysal",
-    "klenzit", "azanex", "adapalene", "acnotin", "isotretinoin", "philcomozel", "pesancort", "soslac",
-    "amcilon", "neciomex", "enoti", "bocinor", "topolac", "xifaleld",
+_RE_CORTICOID_SYSTEMIC_RX = _compile_keywords((
+    "methylprednisolon", "methylprednisolone", "medrol", "medlon", "solu medrol", "depo medrol",
+    "prednisolon", "pred-new", "metasone", "mekocetin", "daleston d",
 ))
 
-_RE_RX_CARDIO_ENDO = _compile_keywords((
+_RE_PAIN_MSK_GOUT_RX = _compile_keywords((
+    "etoricoxib", "arcoxia", "magrax", "magra", "celecoxib", "celebrex", "zencox", "piroxicam",
+    "meloxicam", "mobic", "meloxboston", "diclofenac", "voltarel", "dolfenal", "hasanbin",
+    "alaxan", "myonal", "eperison", "waisan", "mydocalm", "mecabamol", "tolperison", "zabavnik",
+    "salgad", "fosamax", "bonasol", "allopurinol", "forgout", "febustad", "uloxoric", "colchicin", "cocilone",
+))
+
+_RE_RESP_RX = _compile_keywords(("ventolin", "berodual", "bambec", "montelukast", "singulair", "montiget", "derdiyok", "leukas", "seretide", "pulmicort", "babycanyl"))
+
+_RE_CARDIO_RX = _compile_keywords((
     "amlodipin", "amlor", "stadovas", "nifedipin", "nifephabaco", "nifehexan", "felodipin", "plendil",
     "lisinopril", "zestril", "lisonorm", "enalapril", "ednyt", "captopril",
     "coversyl", "coveram", "viacoram", "cozaar", "lostad", "raw:(?<![a-z0-9])exforge[a-z0-9]*",
@@ -4538,42 +4565,25 @@ _RE_RX_CARDIO_ENDO = _compile_keywords((
     "furosemid", "verospiron", "natrilix", "natrixam", "dopegyt", "vastarel", "procoralan", "uperio",
     "atorvastatin", "lipitor", "lipistad", "lipvar", "rosuvastatin", "crestor", "simvastatin", "lipanthyl",
     "xarelto", "xabantk", "plavix", "azenmarol", "aspirin 81", "aspirin 81mg", "aspirin 100",
-    "transamin", "medisamin", "blosatin", "devodil", "fluzinstad", "ebitac", "orlistat",
-    "glucophage", "glucovance", "diamicron", "janumet", "jardiance", "xigduo", "metformin",
-    "levothyrox", "berlthyrox", "thyrozol",
-    "allopurinol", "forgout", "febustad", "uloxoric", "colchicin", "cocilone",
-    "xatral", "avodart", "dutased", "viagra", "adagrin", "sildenafil", "sife", "itsup", "walenafil",
-    "adenafil", "welgra", "tadalafil", "spciafil", "loxmen",
+    "transamin", "medisamin", "blosatin", "devodil", "fluzinstad", "ebitac",
 ))
 
-_RE_RX_GI = _compile_keywords((
+_RE_ENDO_METAB_RX = _compile_keywords(("glucophage", "glucovance", "diamicron", "janumet", "jardiance", "xigduo", "metformin", "levothyrox", "berlthyrox", "thyrozol", "orlistat"))
+_RE_URO_MEN_RX = _compile_keywords(("xatral", "avodart", "dutased", "viagra", "adagrin", "sildenafil", "sife", "itsup", "walenafil", "adenafil", "welgra", "tadalafil", "spciafil", "loxmen"))
+
+_RE_GI_RX = _compile_keywords((
     "esomeprazol", "nexium", "stadnex", "jiracek", "omeprazol", "omeprazole", "ovac", "opedulox",
     "pantoloc", "lansoprazol", "lansoprazole", "gastevin", "pariet", "barole", "reprat", "cimetidin",
     "motilium", "motimilum", "mobium", "domperidon", "metoclopramid", "kanausin", "perimirane",
     "elthon", "debridat", "debutinat", "meteospasmyl", "dogastrol", "phill urso",
 ))
 
-_RE_RX_RESP = _compile_keywords((
-    "ventolin", "berodual", "bambec", "montelukast", "singulair", "montiget", "derdiyok", "leukas",
-))
-
-_RE_RX_PAIN = _compile_keywords((
-    "etoricoxib", "arcoxia", "magrax", "magra", "celecoxib", "celebrex", "zencox", "piroxicam",
-    "meloxicam", "mobic", "meloxboston", "diclofenac", "voltarel", "voltaren 100", "voltaren 75",
-    "dolfenal", "hasanbin",
-))
-
-_RE_RX_NEURO_OB = _compile_keywords((
-    "alaxan", "myonal", "eperison", "waisan", "mydocalm", "mecabamol", "tolperison",
+_RE_NEURO_RX = _compile_keywords((
     "lyrica", "pregabakern", "pegaset", "neurontin", "gabahasan", "neubatel", "amitriptylin",
-    "mirzaten", "seroquel", "zapnex", "grandaxin", "dalekin", "zopistad", "nivalin", "zabavnik",
+    "mirzaten", "seroquel", "zapnex", "grandaxin", "dalekin", "zopistad", "nivalin",
     "fopesul", "piracetam", "agicetam", "pracetam", "nootryl", "kacetam", "mekotropyl", "neurocetam",
     "citi 500", "cavinton", "stugeron", "cinnarizine",
     "sibetinic", "siberizin", "betaserc", "tanganil 500/5ml",
-    "salgad", "fosamax", "bonasol", "ketosteril", "methylergo",
-    "duphaston", "utrogestan", "cyclogest", "orgametril", "valiera", "progynova", "cyclo progynova",
-    "diane 35", "marvelon", "mercilon", "yasmin", "regulon", "rigevidon", "drosperin",
-    "newchoice", "avalo", "postinor", "estraceptin", "trifeme", "osalte", "myspa",
 ))
 
 _RE_TPCN = _compile_keywords((
@@ -4635,25 +4645,33 @@ _RE_OTC_PAIN = _compile_keywords((
     "ibuprofen", "brufen", "mofen", "pacemin", "aspirin ph8", "pabemin",
 ))
 
-_RE_OTC_RESP_EYE_ENT = _compile_keywords((
-    "acetylcystein", "acemuc", "exomuc", "acc", "stacytine", "ambroxol", "halixol", "repixon",
-    "befabrol", "bromhexin", "bisolvon", "terpin", "haterpin", "theralene", "alimemazin", "atilen", "atilene",
-    "loratadin", "loratadine", "lorabipha", "clarityne", "ayale", "hysdin",
-    "cetirizin", "cetirizine", "zytec", "kacerin",
-    "fexofenadin", "telfast", "telfor", "xonatrix", "agimfast", "desloratadin", "aerius", "rinofil",
-    "clorpheniramin", "chlorpheniramine", "bilastin", "bilaxten", "rupafin", "xyzal",
-    "strepsils", "strepsil", "dorithricin", "difflam", "tyrotab", "prostamed", "la han qua", "bach bo",
-    "prospan", "bao thanh", "ich nhi", "bo phe", "ich phe khang", "bao phe nhi",
-    "eugica", "euginga", "eucas", "heviho", "slaska", "methorphan", "methophan", "novocough", "babycough",
-    "naphazolin", "otrivin", "coldi b", "jazxylo", "xylogen", "otilin", "dophazolin", "sinus", "hadoxyl",
-    "xit hong", "ngam ho", "ho astex", "ho ph", "thuoc ho", "coje ho", "tanacol", "siroho", "siro ho",
-    "sos cough", "metro ho", "kien phe", "thien mai", "sotstop", "thong xoang", "an xoang", "zecacool",
-    "zenko", "softkids", "xit mui momisee", "mucome",
+_RE_OTC_ENZYME_BALM = _compile_keywords((
+    "alphachymotrypsin", "alpha choay", "alphatrypa", "bromelain", "bropazym", "katrypsin", "danzem",
+    "serapid", "fastum", "voltaren emulgel", "deep heat", "tiger balm", "cao sao vang",
+    "dau gio", "dau phat linh", "dau cu la", "cao bach ho", "dau gung", "dau singapo", "dau thai do", "dau khuynh diep",
+))
+
+_RE_OTC_EYE_ENT = _compile_keywords((
     "osla", "v.rohto", "vrohto", "eyelight", "sanlein", "sancoba", "systane", "refresh tears", "greelux",
     "liposic", "vismed", "efticol", "kary uni", "gilan", "hyranplus", "tearbalan", "eyegel", "eyetamin",
-    "myovit", "ophtic", "otipax", "otic", "otinax", "ong hit sao vang", "ong hit duoc lieu", "ohite",
-    "nhiet mieng", "kamizetap", "kaminzetad", "kamistad", "oracortia", "aqua care nano bac", "bozypaine",
-    "medoral",
+    "myovit", "ophtic", "otipax", "otic", "otinax", "naphazolin", "otrivin", "coldi b", "jazxylo",
+    "xylogen", "otilin", "dophazolin", "sinus", "hadoxyl", "thong xoang", "an xoang", "zenko",
+    "softkids", "xit mui momisee", "mucome", "denicol",
+))
+
+_RE_OTC_RESP = _compile_keywords((
+    "acetylcystein", "acemuc", "exomuc", "acc", "stacytine", "ambroxol", "halixol", "repixon",
+    "befabrol", "amucopect", "bromhexin", "bisolvon", "terpin", "haterpin", "theralene", "alimemazin",
+    "atilen", "atilene", "loratadin", "loratadine", "lorabipha", "clarityne", "ayale", "hysdin",
+    "cetirizin", "cetirizine", "zytec", "kacerin", "fexofenadin", "telfast", "telfor", "xonatrix", "agimfast",
+    "desloratadin", "aerius", "rinofil", "clorpheniramin", "chlorpheniramine", "bilastin", "bilaxten",
+    "rupafin", "xyzal", "strepsils", "strepsil", "dorithricin", "difflam", "tyrotab", "prostamed",
+    "la han qua", "bach bo", "prospan", "bao thanh", "ich nhi", "bo phe", "ich phe khang", "bao phe nhi",
+    "eugica", "euginga", "eucas", "heviho", "slaska", "methorphan", "methophan", "novocough", "babycough",
+    "xit hong", "ngam ho", "ho astex", "ho ph", "thuoc ho", "coje ho", "tanacol", "siroho", "siro ho",
+    "sos cough", "metro ho", "kien phe", "thien mai", "sotstop", "zecacool", "ong hit sao vang",
+    "ong hit duoc lieu", "ohite", "nhiet mieng", "kamizetap", "kaminzetad", "kamistad", "oracortia",
+    "aqua care nano bac", "bozypaine", "medoral", "betadin xit hong", "betadin suc hong", "mekotricin", "topralsin",
 ))
 
 _RE_OTC_GI = _compile_keywords((
@@ -4666,8 +4684,16 @@ _RE_OTC_GI = _compile_keywords((
     "koras da day", "da day ht maxx", "maltagit", "novolax", "buscopan",
     "moc hoa trang", "nabicar", "ovalax", "no spa", "no-spa", "nospa", "alverin",
     "spas-agi", "nhuan tao", "gynapax", "giun", "asigastrogit", "bacillus", "biotic clausii",
-    "nystatin", "nyst com", "atropin", "gerdogyl", "midasol", "mictablue", "domitazol",
+    "midasol", "mictablue", "domitazol",
 ))
+
+_RE_OTC_DERMA = _compile_keywords((
+    "bepanthen", "panthenol", "remos ib", "povidin", "povidon", "pvp iodine", "betadin", "dep nuoc",
+    "xanh methylen", "ho nuoc", "biafine", "salicylic", "kedermfa", "dermaton", "cromix scabies",
+    "su bac", "nano bac", "aladin", "kem oxyd", "hirudoid", "eskar",
+))
+
+_RE_OTC_NEURO = _compile_keywords(("tanganil", "tanponai", "maleutyl", "dimenhydrinat", "vomina", "nautamine", "say xe", "methycoban", "methylcobalamin"))
 
 
 def _sku_prefix_for_type(ptype: str) -> str:
@@ -4683,38 +4709,88 @@ def classify_product_by_name(name: str, existing_category: str = "") -> tuple[st
     cat_clean = str(existing_category or "").strip()
     s = _excel.strip_vi_accents(raw)
 
+    def _pick(default_cat: str) -> str:
+        return cat_clean if cat_clean and cat_clean != "Thuốc khác" else default_cat
+
     if _RE_SYRINGE.search(s):
-        return "supply", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Vật tư y tế"), "VT"
-    if _RE_RX_INJECTION_EXPLICIT.search(s):
-        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Thuốc kê đơn khác"), "TH"
+        return "supply", _pick("Vật tư y tế"), "VT"
+    if _RE_RX_EXPLICIT.search(s):
+        if "tanganil" in s or "nucleo" in s:
+            return "rx", _pick("Thần kinh - Tuần hoàn não"), "TH"
+        if "diclofenac" in s or "ultracet" in s or "efferalgan" in s or "effer" in s or "lidocain" in s:
+            return "rx", _pick("Giảm đau - Cơ xương khớp"), "TH"
+        if "solu medrol" in s or "depo medrol" in s:
+            return "rx", _pick("Corticoid - Kháng viêm"), "TH"
+        if "vitamin" in s:
+            return "rx", _pick("Vitamin & Khoáng chất (Tiêm)"), "TH"
+        if "fortrans" in s:
+            return "rx", _pick("Tiêu hóa"), "TH"
+        if "kali clorid" in s or "kalium" in s:
+            return "rx", _pick("Tim mạch"), "TH"
+        return "rx", _pick("Thuốc kê đơn khác"), "TH"
     if _RE_SUPPLY.search(s):
-        return "supply", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Vật tư y tế"), "VT"
+        return "supply", _pick("Vật tư y tế"), "VT"
     if _RE_COSMETIC.search(s) and not _RE_COSMETIC_RX_OVERRIDE.search(s):
-        return "cosmetic", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Dược mỹ phẩm"), "MP"
-    if _RE_RX_ABX.search(s):
-        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Kháng sinh"), "TH"
-    if "acyclovir" in s and not ("5g" in s or "2g" in s or "cream" in s or "tube" in s or "bo" in s):
-        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Kháng sinh"), "TH"
-    if _RE_RX_STEROID_DERMA.search(s):
-        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Corticoid & Da liễu Rx"), "TH"
-    if _RE_RX_CARDIO_ENDO.search(s):
-        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Tim mạch - Tiểu đường"), "TH"
-    if _RE_RX_GI.search(s):
-        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Tiêu hóa Rx"), "TH"
-    if _RE_RX_RESP.search(s):
-        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Hô hấp Rx"), "TH"
-    if _RE_RX_PAIN.search(s):
-        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Giảm đau - Kháng viêm Rx"), "TH"
-    if _RE_RX_NEURO_OB.search(s):
-        return "rx", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Thần kinh - Nội tiết Rx"), "TH"
+        return "cosmetic", _pick("Dược mỹ phẩm"), "MP"
+
+    # Separate Rx & OTC pharmacology classes cleanly (Kháng virus != Kháng sinh != Kháng nấm!)
+    if "acyclovir" in s or "aciclovir" in s:
+        if any(k in s for k in ("5g", "2g", "cream", "tube", "boi")):
+            return "otc", _pick("Kháng virus"), "TH"
+        return "rx", _pick("Kháng virus"), "TH"
+    if _RE_ANTIVIRAL_RX.search(s):
+        return "rx", _pick("Kháng virus"), "TH"
+    if _RE_ANTIVIRAL_OTC.search(s):
+        return "otc", _pick("Kháng virus"), "TH"
+
+    if _RE_OBGYN_RX.search(s):
+        return "rx", _pick("Phụ khoa - Nội tiết nữ"), "TH"
+    if _RE_ENT_EYE_RX.search(s):
+        return "rx", _pick("Mắt - Tai - Mũi"), "TH"
+    if _RE_DERMA_RX.search(s):
+        return "rx", _pick("Da liễu"), "TH"
+    if _RE_CORTICOID_SYSTEMIC_RX.search(s):
+        return "rx", _pick("Corticoid - Kháng viêm"), "TH"
+    if _RE_ANTIFUNGAL_RX.search(s):
+        return "rx", _pick("Kháng nấm"), "TH"
+    if _RE_ABX_SYSTEMIC_RX.search(s):
+        return "rx", _pick("Kháng sinh"), "TH"
+    if _RE_RESP_RX.search(s):
+        return "rx", _pick("Hô hấp - Dị ứng"), "TH"
+    if _RE_CARDIO_RX.search(s):
+        return "rx", _pick("Tim mạch"), "TH"
+    if _RE_ENDO_METAB_RX.search(s):
+        return "rx", _pick("Tiểu đường - Nội tiết"), "TH"
+    if _RE_URO_MEN_RX.search(s):
+        return "rx", _pick("Tiết niệu - Nam khoa"), "TH"
+    if _RE_PAIN_MSK_GOUT_RX.search(s):
+        return "rx", _pick("Giảm đau - Cơ xương khớp"), "TH"
+    if _RE_GI_RX.search(s):
+        return "rx", _pick("Tiêu hóa"), "TH"
+    if _RE_NEURO_RX.search(s):
+        return "rx", _pick("Thần kinh - Tuần hoàn não"), "TH"
+
+    # OTC specific classes
+    if _RE_ANTIFUNGAL_OTC.search(s):
+        return "otc", _pick("Kháng nấm"), "TH"
+    if _RE_OBGYN_OTC.search(s):
+        return "otc", _pick("Phụ khoa - Nội tiết nữ"), "TH"
     if _RE_OTC_GI.search(s):
-        return "otc", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Tiêu hóa"), "TH"
+        return "otc", _pick("Tiêu hóa"), "TH"
     if _RE_OTC_PAIN.search(s):
-        return "otc", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Giảm đau - Hạ sốt"), "TH"
-    if _RE_OTC_RESP_EYE_ENT.search(s):
-        return "otc", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Dị ứng - Hô hấp"), "TH"
+        return "otc", _pick("Giảm đau - Hạ sốt"), "TH"
+    if _RE_OTC_ENZYME_BALM.search(s):
+        return "otc", _pick("Giảm đau - Cơ xương khớp"), "TH"
+    if _RE_OTC_EYE_ENT.search(s):
+        return "otc", _pick("Mắt - Tai - Mũi"), "TH"
+    if _RE_OTC_RESP.search(s):
+        return "otc", _pick("Hô hấp - Dị ứng"), "TH"
+    if _RE_OTC_DERMA.search(s):
+        return "otc", _pick("Da liễu"), "TH"
+    if _RE_OTC_NEURO.search(s):
+        return "otc", _pick("Thần kinh - Tuần hoàn não"), "TH"
     if _RE_TPCN.search(s) or (_RE_TPCN_ACCENTED_RAW.search(raw.lower()) and "kem oxyd" not in s):
-        return "tpcn", (cat_clean if cat_clean and cat_clean != "Thuốc khác" else "Vitamin & TPCN"), "TP"
+        return "tpcn", _pick("Vitamin & TPCN"), "TP"
 
     if cat_clean:
         clow = _excel.strip_vi_accents(cat_clean)

@@ -1706,24 +1706,33 @@ class PharmacySystemTests(unittest.TestCase):
         self.assertEqual(len(fin_after["entries"]), len(fin_before["entries"]))
 
     def test_35_five_way_product_type_classification(self):
-        # Verify 5-way heuristic classifier across all 5 categories without substring traps
+        # Verify 5-way heuristic classifier across all 5 categories AND accurate pharmacology groups
         cases = [
-            ("Augmentin 625mg", "rx"),
-            ("Betamethason 30 g", "rx"),
-            ("Waisan Eperison 50mg", "rx"),
-            ("Panadol extra", "otc"),
-            ("Gaviscon 10ml", "otc"),
-            ("Povidine Povidon iod 10% sát khuẩn lọ 90ml", "otc"),
-            ("Conipa ( Kẽm )", "tpcn"),
-            ("Vitamin 3B Gold", "tpcn"),
-            ("Sữa rửa mặt Cetaphil", "cosmetic"),
-            ("Kem đánh răng Ngọc Châu 100g", "cosmetic"),
-            ("Bơm tiêm 5ml", "supply"),
-            ("Bao cao su Durex Fetherlite", "supply"),
+            ("Augmentin 625mg", "rx", "Kháng sinh"),
+            ("Acyclovir STD 800mg", "rx", "Kháng virus"),
+            ("Acyclovir STD cream 2g", "otc", "Kháng virus"),
+            ("Tamiflu", "rx", "Kháng virus"),
+            ("Sporal hộp 4 viên", "rx", "Kháng nấm"),
+            ("Canesten tube 10g", "otc", "Kháng nấm"),
+            ("Cravit 0,5%", "rx", "Mắt - Tai - Mũi"),
+            ("Avamys 120 liều xịt", "rx", "Mắt - Tai - Mũi"),
+            ("Betamethason 30 g", "rx", "Da liễu"),
+            ("Medrol 16mg", "rx", "Corticoid - Kháng viêm"),
+            ("Waisan Eperison 50mg", "rx", "Giảm đau - Cơ xương khớp"),
+            ("Panadol extra", "otc", "Giảm đau - Hạ sốt"),
+            ("Gaviscon 10ml", "otc", "Tiêu hóa"),
+            ("Povidine Povidon iod 10% sát khuẩn lọ 90ml", "otc", "Da liễu"),
+            ("Conipa ( Kẽm )", "tpcn", "Vitamin & TPCN"),
+            ("Vitamin 3B Gold", "tpcn", "Vitamin & TPCN"),
+            ("Sữa rửa mặt Cetaphil", "cosmetic", "Dược mỹ phẩm"),
+            ("Kem đánh răng Ngọc Châu 100g", "cosmetic", "Dược mỹ phẩm"),
+            ("Bơm tiêm 5ml", "supply", "Vật tư y tế"),
+            ("Bao cao su Durex Fetherlite", "supply", "Vật tư y tế"),
         ]
-        for name, expected_pt in cases:
-            pt, _, _ = services.classify_product_by_name(name)
-            self.assertEqual(pt, expected_pt, f"Expected {expected_pt} for '{name}', got {pt}")
+        for name, expected_pt, expected_cat in cases:
+            pt, cat, _ = services.classify_product_by_name(name)
+            self.assertEqual(pt, expected_pt, f"Expected type {expected_pt} for '{name}', got {pt}")
+            self.assertEqual(cat, expected_cat, f"Expected category {expected_cat} for '{name}', got {cat}")
 
         # Verify POST /api/medicines supports cosmetic & supply
         s_cos, cos = self._req(
