@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ThơmCare — Quản Lý Nhà Thuốc Nguyễn Bàng</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -496,7 +496,7 @@
                   <input type="file" id="imp-vat-xml-file" accept=".xml" onchange="onVatXmlFileSelected(event)" hidden />
                   <button class="btn btn-primary btn-sm" onclick="document.getElementById('imp-vat-xml-file').click()">📄 Chọn file XML hóa đơn VAT</button>
                   <button class="btn btn-secondary btn-sm" onclick="loadSampleVatXml()">🧪 Nạp thử hóa đơn VAT mẫu</button>
-                  <a class="btn btn-ghost btn-sm" href="/api/imports/sample-vat-xml?download=1">⬇ Tải XML mẫu</a>
+                  <a class="btn btn-ghost btn-sm" href="#" onclick="downloadFile('/api/imports/sample-vat-xml?download=1');return false;">⬇ Tải XML mẫu</a>
                   <button class="btn btn-secondary btn-sm" onclick="openModal('modal-supplier')">+ Thêm NCC</button>
                   <button class="btn btn-secondary btn-sm" onclick="openModal('modal-medicine')">+ Thêm thuốc mới</button>
                 </div>
@@ -2864,6 +2864,6 @@
   <div id="med-cat-suggest" class="imp-med-suggest" style="z-index:2600;min-width:240px;" hidden></div>
   <div class="toast-container" id="toast-container"></div>
 
-  <script src="/app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

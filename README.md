@@ -17,3 +17,9 @@ Khi khởi tạo database lần đầu (`staff` trống), hệ thống đọc m�
 - `TZ` — Múi giờ hệ thống (ví dụ `ICT-7`)
 
 > Sau khi đăng nhập lần đầu, chủ nhà thuốc **Trần Thơm** có thể tự đổi PIN hoặc phân quyền nhân viên ngay trong mục **⚙️ Phân quyền**.
+
+## Bản chạy trên trình duyệt (GitHub Pages)
+- Địa chỉ: https://toomlun-star.github.io/quay_thuoc_247/ — không cần server: phần mềm Python chạy ngay trong trình duyệt (Pyodide).
+- **Dữ liệu lưu riêng trong từng trình duyệt** (IndexedDB). Máy khác, trình duyệt khác hoặc xóa dữ liệu duyệt web sẽ không thấy dữ liệu này. Bán hàng thật ở quầy vẫn nên dùng bản `Mo_ThomCare.bat`.
+- Mỗi lần push lên `main`, GitHub Actions (`.github/workflows/pages.yml`) chạy test rồi dựng lại trang bằng `python pages/build_site.py`. Không có database nào được đưa lên.
+- Bật một lần: Settings → Pages → Build and deployment → Source: **GitHub Actions**.
