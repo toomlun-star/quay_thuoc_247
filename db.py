@@ -238,6 +238,7 @@ def init_db(db_path: str | None = None, seed: bool = True) -> None:
                 default_import_price REAL NOT NULL DEFAULT 0,
                 default_sale_price REAL NOT NULL DEFAULT 0,
                 dosage_guide TEXT,
+                image_url TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
             );
 
@@ -553,6 +554,7 @@ def _ensure_columns(conn: sqlite3.Connection) -> None:
             ("import_unit", "TEXT"),
             ("conversion_factor", "INTEGER NOT NULL DEFAULT 1"),
             ("product_type", "TEXT NOT NULL DEFAULT 'otc'"),
+            ("image_url", "TEXT NOT NULL DEFAULT ''"),
         ],
         "import_orders": [
             ("subtotal_amount", "REAL NOT NULL DEFAULT 0"),

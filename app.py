@@ -436,6 +436,17 @@ class PharmacyRequestHandler(BaseHTTPRequestHandler):
                 if m := re.fullmatch(r"/api/medicines/(\d+)/opening-stock", path):
                     self._require_perm(user, "manage_import", "Tài khoản của bạn không có quyền sửa tồn đầu và giá nhập.")
                     self._send_json(services.update_medicine_opening_stock(conn, int(m.group(1)), body, staff_name=user["name"]))
+                elif m := re.fullmatch(r"/api/medicines/(\d+)/pos-quick", path):
+                    can_cost = bool(user.get("permissions", {}).get("view_cost_profit"))
+                    can_import = bool(user.get("permissions", {}).get("manage_import"))
+                    has_imp = "import_price" in body or "default_import_price" in body
+                    has_sale = "sale_price" in body or "default_sale_price" in body
+                    if has_imp and not (can_cost and can_import):
+                        raise PermissionError("Tài khoản của bạn không có quyền xem/sửa giá nhập.")
+                    if has_sale and not can_import:
+                        raise PermissionError("Tài khoản của bạn không có quyền sửa giá bán mặc định.")
+                    updated = services.quick_update_medicine_pos(conn, int(m.group(1)), body, allow_cost_edit=can_cost and can_import)
+                    self._send_json(updated if can_cost else services.redact_medicines([updated])[0])
                 elif m := re.fullmatch(r"/api/crm/rules/(\d+)", path):
                     self._send_json(services.update_crm_rule(conn, int(m.group(1)), body))
                 elif m := re.fullmatch(r"/api/suppliers/(\d+)", path):

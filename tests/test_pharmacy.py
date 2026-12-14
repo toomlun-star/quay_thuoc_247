@@ -1788,6 +1788,101 @@ class PharmacySystemTests(unittest.TestCase):
         self.assertEqual(up2["product_type"], "supply")
         self.assertEqual(up2["is_rx"], 0)
 
+    def test_36_pos_quick_price_and_image_update(self):
+        # Create a medicine and two distinct batches to prove pos-quick never wipes batch quantities
+        s_m, med = self._req(
+            "/api/medicines",
+            method="POST",
+            body={
+                "sku": "PQ9001",
+                "name": "Thuốc test giá nhanh POS",
+                "category": "Thuốc khác",
+                "unit": "Hộp",
+                "default_import_price": 0,
+                "default_sale_price": 0,
+            },
+        )
+        self.assertEqual(s_m, 201)
+        med_id = med["id"]
+
+        _, sups = self._req("/api/suppliers")
+        sup_id = sups[0]["id"]
+        for batch_no, exp, qty in [("LOT-A", "2027-06-30", 5), ("LOT-B", "2027-12-31", 8)]:
+            s_i, _ = self._req(
+                "/api/imports",
+                method="POST",
+                body={
+                    "supplier_id": sup_id,
+                    "import_date": "2026-12-01",
+                    "paid_amount": 0,
+                    "items": [
+                        {
+                            "medicine_id": med_id,
+                            "batch_no": batch_no,
+                            "expiry_date": exp,
+                            "quantity": qty,
+                            "import_price": 10000,
+                            "sale_price": 0,
+                        }
+                    ],
+                },
+            )
+            self.assertEqual(s_i, 201)
+
+        # Sales staff cannot edit import_price or default sale_price from pos-quick
+        _, stf_login = self._req("/api/auth/login", method="POST", body={"username": "phuong", "pin": TEST_STAFF_PIN}, token="")
+        stf_tok = stf_login["token"]
+
+        s_f1, _ = self._req(
+            f"/api/medicines/{med_id}/pos-quick",
+            method="PUT",
+            body={"import_price": 12000},
+            token=stf_tok,
+        )
+        self.assertEqual(s_f1, 403)
+
+        s_f2, _ = self._req(
+            f"/api/medicines/{med_id}/pos-quick",
+            method="PUT",
+            body={"sale_price": 25000},
+            token=stf_tok,
+        )
+        self.assertEqual(s_f2, 403)
+
+        # Sales staff CAN attach a product photo; import_price remains redacted
+        s_img, img_res = self._req(
+            f"/api/medicines/{med_id}/pos-quick",
+            method="PUT",
+            body={"image_url": "https://example.com/panadol.jpg"},
+            token=stf_tok,
+        )
+        self.assertEqual(s_img, 200)
+        self.assertEqual(img_res["image_url"], "https://example.com/panadol.jpg")
+        self.assertIsNone(img_res["default_import_price"])
+
+        # Owner updates import_price, sale_price, and data-URL photo without altering multi-lot stock (5 + 8 = 13)
+        s_own, own_res = self._req(
+            f"/api/medicines/{med_id}/pos-quick",
+            method="PUT",
+            body={
+                "import_price": 15000,
+                "sale_price": 25000,
+                "image_url": "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+            },
+        )
+        self.assertEqual(s_own, 200)
+        self.assertEqual(own_res["default_import_price"], 15000.0)
+        self.assertEqual(own_res["default_sale_price"], 25000.0)
+        self.assertEqual(own_res["valid_stock"], 13.0)
+        self.assertEqual(own_res["image_url"], "data:image/jpeg;base64,/9j/4AAQSkZJRg==")
+
+        _, batches = self._req("/api/batches")
+        med_batches = [b for b in batches if b["medicine_id"] == med_id and b["quantity_remaining"] > 0]
+        self.assertEqual(len(med_batches), 2)
+        for b in med_batches:
+            self.assertEqual(b["import_price"], 15000.0)
+            self.assertEqual(b["sale_price"], 25000.0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -444,11 +444,17 @@ def create_medicine(conn: sqlite3.Connection, data: dict[str, Any]) -> dict[str,
             raw_type = classify_product_by_name(name, data.get("category") or "")[0]
     is_rx_flag = 1 if raw_type == "rx" else 0
 
+    image_url = str(data.get("image_url") or "").strip()
+    if len(image_url) > 350000:
+        raise ValueError("Ảnh quá lớn (vui lòng chọn ảnh nhẹ hơn).")
+    if image_url and not (image_url.startswith("data:image/") or image_url.startswith("http://") or image_url.startswith("https://") or image_url.startswith("/")):
+        raise ValueError("Đường dẫn ảnh không hợp lệ.")
+
     cur = conn.execute(
         """INSERT INTO medicines (
             sku, barcode, name, active_ingredient, category, unit, import_unit, conversion_factor, is_rx, product_type, is_chronic,
-            default_days_supply, min_stock, default_import_price, default_sale_price, dosage_guide, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            default_days_supply, min_stock, default_import_price, default_sale_price, dosage_guide, image_url, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             sku,
             barcode or None,
@@ -466,6 +472,7 @@ def create_medicine(conn: sqlite3.Connection, data: dict[str, Any]) -> dict[str,
             float(data.get("default_import_price") or 0),
             float(data.get("default_sale_price") or 0),
             (data.get("dosage_guide") or "").strip(),
+            image_url,
             _now_str(),
         ),
     )
@@ -5196,13 +5203,87 @@ def commit_opening_stock(conn: sqlite3.Connection, data: dict[str, Any], staff_n
     }
 
 
+def _validate_image_url(raw_url: Any) -> str:
+    image_url = str(raw_url or "").strip()
+    if len(image_url) > 350000:
+        raise ValueError("Ảnh quá lớn (vui lòng chọn ảnh nhẹ hơn ~250KB).")
+    if image_url and not (
+        image_url.startswith("data:image/")
+        or image_url.startswith("http://")
+        or image_url.startswith("https://")
+        or image_url.startswith("/")
+    ):
+        raise ValueError("Đường dẫn ảnh phải là http/https hoặc ảnh tải lên.")
+    return image_url
+
+
+def quick_update_medicine_pos(
+    conn: sqlite3.Connection,
+    med_id: int,
+    data: dict[str, Any],
+    allow_cost_edit: bool = True,
+) -> dict[str, Any]:
+    """Quickly update import price, sale price, and/or real photo right from POS without altering stock batches."""
+    med = conn.execute("SELECT * FROM medicines WHERE id = ?", (med_id,)).fetchone()
+    if not med:
+        raise ValueError("Không tìm thấy sản phẩm.")
+
+    raw_imp = data.get("import_price") if data.get("import_price") is not None else data.get("default_import_price")
+    raw_sale = data.get("sale_price") if data.get("sale_price") is not None else data.get("default_sale_price")
+
+    import_price = float(med["default_import_price"] or 0)
+    if allow_cost_edit and raw_imp is not None:
+        import_price = float(raw_imp)
+        if import_price < 0:
+            raise ValueError("Giá nhập không được âm.")
+
+    sale_price = float(med["default_sale_price"] or 0)
+    if raw_sale is not None:
+        sale_price = float(raw_sale)
+        if sale_price < 0:
+            raise ValueError("Giá bán không được âm.")
+
+    if "image_url" in data:
+        image_url = _validate_image_url(data.get("image_url"))
+    else:
+        image_url = str(med["image_url"] or "")
+
+    try:
+        conn.execute("BEGIN")
+        conn.execute(
+            """UPDATE medicines
+               SET default_import_price = ?, default_sale_price = ?, image_url = ?
+               WHERE id = ?""",
+            (import_price, sale_price, image_url, med_id),
+        )
+        if allow_cost_edit and raw_imp is not None:
+            conn.execute(
+                "UPDATE batches SET import_price = ? WHERE medicine_id = ? AND quantity_remaining > 0",
+                (import_price, med_id),
+            )
+        if raw_sale is not None:
+            conn.execute(
+                "UPDATE batches SET sale_price = ? WHERE medicine_id = ? AND quantity_remaining > 0",
+                (sale_price, med_id),
+            )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+    items = [m for m in list_medicines_with_stock(conn, med["sku"]) if m["id"] == med_id]
+    if not items:
+        items = [m for m in list_medicines_with_stock(conn, "") if m["id"] == med_id]
+    return items[0]
+
+
 def update_medicine_opening_stock(
     conn: sqlite3.Connection,
     med_id: int,
     data: dict[str, Any],
     staff_name: str = "Trần Thơm",
 ) -> dict[str, Any]:
-    """Update medicine opening stock, import price, sale price, SKU, unit, without polluting cashbook."""
+    """Update medicine opening stock, import price, sale price, SKU, unit, photo without polluting cashbook."""
     med = conn.execute("SELECT * FROM medicines WHERE id = ?", (med_id,)).fetchone()
     if not med:
         raise ValueError("Không tìm thấy sản phẩm.")
@@ -5232,6 +5313,7 @@ def update_medicine_opening_stock(
         product_type = med["product_type"] or "otc"
     is_rx_flag = 1 if product_type == "rx" else 0
     min_stock = max(0, int(round(float(data.get("min_stock") if data.get("min_stock") is not None else med["min_stock"]))))
+    image_url = _validate_image_url(data.get("image_url")) if "image_url" in data else str(med["image_url"] or "")
 
     raw_imp = data.get("import_price") if data.get("import_price") is not None else data.get("default_import_price")
     import_price = float(raw_imp) if raw_imp is not None else float(med["default_import_price"] or 0)
@@ -5243,8 +5325,9 @@ def update_medicine_opening_stock(
     if sale_price < 0:
         raise ValueError("Giá bán không được âm.")
 
+    has_qty_update = data.get("opening_qty") is not None or data.get("valid_stock") is not None
     raw_qty = data.get("opening_qty") if data.get("opening_qty") is not None else data.get("valid_stock")
-    if raw_qty is not None:
+    if has_qty_update:
         opening_qty = round(float(raw_qty), 4)
         if opening_qty < 0:
             raise ValueError("Số lượng tồn không được âm.")
@@ -5276,12 +5359,12 @@ def update_medicine_opening_stock(
         conn.execute(
             """UPDATE medicines
                SET sku = ?, barcode = ?, name = ?, unit = ?, category = ?, product_type = ?, is_rx = ?,
-                   min_stock = ?, default_import_price = ?, default_sale_price = ?
+                   min_stock = ?, default_import_price = ?, default_sale_price = ?, image_url = ?
                WHERE id = ?""",
-            (sku, barcode or med["barcode"], name, unit, category, product_type, is_rx_flag, min_stock, import_price, sale_price, med_id),
+            (sku, barcode or med["barcode"], name, unit, category, product_type, is_rx_flag, min_stock, import_price, sale_price, image_url, med_id),
         )
 
-        # Find latest valid batch (or latest batch overall) to represent adjusted opening stock
+        # Find latest valid batch to represent adjusted opening stock
         target_batch = conn.execute(
             """SELECT * FROM batches
                WHERE medicine_id = ? AND expiry_date >= ?
@@ -5289,35 +5372,37 @@ def update_medicine_opening_stock(
             (med_id, today_str),
         ).fetchone()
 
-        if target_batch:
-            use_exp = parsed_exp or target_batch["expiry_date"]
-            use_batch_no = batch_no_input or target_batch["batch_no"]
-            conn.execute(
-                """UPDATE batches
-                   SET batch_no = ?, expiry_date = ?, quantity_remaining = ?,
-                       quantity_initial = CASE WHEN batch_no LIKE 'TDK%' THEN ? ELSE MAX(quantity_initial, ?) END,
-                       import_price = ?, sale_price = ?
-                   WHERE id = ?""",
-                (use_batch_no, use_exp, opening_qty, opening_qty, opening_qty, import_price, sale_price, target_batch["id"]),
-            )
-            # Zero out other batches so total valid_stock matches the new opening_qty cleanly
-            conn.execute(
-                "UPDATE batches SET quantity_remaining = 0 WHERE medicine_id = ? AND id != ?",
-                (med_id, target_batch["id"]),
-            )
+        if has_qty_update:
+            if target_batch:
+                use_exp = parsed_exp or target_batch["expiry_date"]
+                use_batch_no = batch_no_input or target_batch["batch_no"]
+                conn.execute(
+                    """UPDATE batches
+                       SET batch_no = ?, expiry_date = ?, quantity_remaining = ?,
+                           quantity_initial = CASE WHEN batch_no LIKE 'TDK%' THEN ? ELSE MAX(quantity_initial, ?) END,
+                           import_price = ?, sale_price = ?
+                       WHERE id = ?""",
+                    (use_batch_no, use_exp, opening_qty, opening_qty, opening_qty, import_price, sale_price, target_batch["id"]),
+                )
+                conn.execute(
+                    "UPDATE batches SET quantity_remaining = 0 WHERE medicine_id = ? AND id != ?",
+                    (med_id, target_batch["id"]),
+                )
+            else:
+                default_exp = parsed_exp or (_today() + timedelta(days=365)).strftime("%Y-%m-%d")
+                use_batch_no = batch_no_input or f"TDK-{sku}"
+                conn.execute("UPDATE batches SET quantity_remaining = 0 WHERE medicine_id = ?", (med_id,))
+                conn.execute(
+                    """INSERT INTO batches (
+                        medicine_id, batch_no, expiry_date, quantity_initial, quantity_remaining,
+                        import_price, sale_price, import_order_id, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)""",
+                    (med_id, use_batch_no, default_exp, opening_qty, opening_qty, import_price, sale_price, now_str),
+                )
         else:
-            default_exp = parsed_exp or (_today() + timedelta(days=365)).strftime("%Y-%m-%d")
-            use_batch_no = batch_no_input or f"TDK-{sku}"
             conn.execute(
-                "UPDATE batches SET quantity_remaining = 0 WHERE medicine_id = ?",
-                (med_id,),
-            )
-            conn.execute(
-                """INSERT INTO batches (
-                    medicine_id, batch_no, expiry_date, quantity_initial, quantity_remaining,
-                    import_price, sale_price, import_order_id, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)""",
-                (med_id, use_batch_no, default_exp, opening_qty, opening_qty, import_price, sale_price, now_str),
+                "UPDATE batches SET import_price = ?, sale_price = ? WHERE medicine_id = ? AND quantity_remaining > 0",
+                (import_price, sale_price, med_id),
             )
         conn.commit()
     except Exception:

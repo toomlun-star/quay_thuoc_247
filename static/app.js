@@ -817,6 +817,37 @@ function togglePosConsultMode() {
   renderPosOrderTabs();
 }
 
+function getMedFallbackEmoji(m) {
+  const pt = (m?.product_type || "").toLowerCase();
+  const cat = (m?.category || "").toLowerCase();
+  const unit = (m?.unit || "").toLowerCase();
+  const nm = (m?.name || "").toLowerCase();
+  if (pt === "supply") {
+    if (nm.includes("khẩu trang") || nm.includes("mask")) return "😷";
+    if (nm.includes("bơm") || nm.includes("kim ")) return "💉";
+    if (nm.includes("máy") || nm.includes("nhiệt") || nm.includes("spo2")) return "🩺";
+    return "🩹";
+  }
+  if (pt === "cosmetic") {
+    if (nm.includes("son ") || nm.includes("lipice")) return "💄";
+    if (unit === "chai" || unit === "lọ" || unit === "tuýp") return "🧴";
+    return "✨";
+  }
+  if (pt === "tpcn") return "🌿";
+  if (cat.includes("mắt") || (unit === "lọ" && (nm.includes("nhỏ mắt") || nm.includes("rohto")))) return "💧";
+  if (unit === "tuýp" || unit === "hũ") return "🧴";
+  if (unit === "chai" || unit === "ống" || nm.includes("siro")) return "🧪";
+  return "💊";
+}
+
+function renderMedThumb(m, cls = "pos-drop-thumb") {
+  const fallback = getMedFallbackEmoji(m);
+  if (m && m.image_url) {
+    return `<div class="${cls}"><img src="${esc(m.image_url)}" alt="" onerror="this.parentElement.textContent='${fallback}'" /></div>`;
+  }
+  return `<div class="${cls}">${fallback}</div>`;
+}
+
 function onPosSearchInput() {
   renderPosCatalog();
   const dd = document.getElementById("pos-search-dropdown");
@@ -845,13 +876,19 @@ function onPosSearchInput() {
     return;
   }
 
+  const canViewCost = hasPerm("view_cost_profit");
+  const canEditQuick = !!state.currentUser;
+
   dd.innerHTML = matches
     .map((m) => {
       const disabled = m.valid_stock <= 0;
+      const costText = canViewCost && m.default_import_price != null ? `Giá nhập: <strong>${fmtCost(m.default_import_price)}</strong> · ` : "";
+      const priceColor = Number(m.default_sale_price || 0) <= 0 ? ' style="color:#d97706;"' : "";
+      const priceText = Number(m.default_sale_price || 0) <= 0 ? "0 đ (chưa có giá)" : fmtDots(m.default_sale_price);
       return `
         <div class="pos-drop-item ${disabled ? "disabled" : ""}" onclick="${disabled ? "" : `pickPosDropdownMed(${m.id})`}">
           <div class="pos-drop-left">
-            <div class="pos-drop-thumb">💊</div>
+            ${renderMedThumb(m, "pos-drop-thumb")}
             <div class="pos-drop-info">
               <div class="pos-drop-title">${esc(m.name)}</div>
               <div class="pos-drop-meta">
@@ -862,9 +899,12 @@ function onPosSearchInput() {
             </div>
           </div>
           <div class="pos-drop-right">
-            <div class="pos-drop-price">${fmtDots(m.default_sale_price)}</div>
+            <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;">
+              <div class="pos-drop-price"${priceColor}>${priceText}</div>
+              ${canEditQuick ? `<button type="button" class="pos-quick-btn" onclick="event.stopPropagation(); openPosQuickMedModal(${m.id});" title="Cập nhật giá nhập, giá bán & ảnh thật">✏️ Giá/Ảnh</button>` : ""}
+            </div>
             <div class="pos-drop-stock">
-              Tồn thực tế: <strong>${fmtQty(m.total_stock ?? m.valid_stock)}</strong> &nbsp;|&nbsp; Có thể bán: <strong>${fmtQty(m.valid_stock)}</strong>
+              ${costText}Tồn thực tế: <strong>${fmtQty(m.total_stock ?? m.valid_stock)}</strong> &nbsp;|&nbsp; Có thể bán: <strong>${fmtQty(m.valid_stock)}</strong>
             </div>
           </div>
         </div>
@@ -1085,6 +1125,8 @@ function addToCart(medId) {
       name: med.name,
       unit: med.unit,
       base_unit: med.unit,
+      image_url: med.image_url || "",
+      product_type: med.product_type || "otc",
       base_sale_price: med.default_sale_price,
       import_unit: med.last_import_unit || "",
       med_conv_factor: Number(med.last_conversion_factor) || 1,
@@ -1190,6 +1232,11 @@ function onCartPriceInput(idx, el) {
   const subCell = document.getElementById(`pos-row-sub-${idx}`);
   if (subCell) {
     subCell.innerHTML = `<strong>${fmtDots(it.quantity * it.unit_price)}</strong>`;
+  }
+  const saveWrap = document.getElementById(`pos-save-price-wrap-${idx}`);
+  if (saveWrap && hasPerm("manage_import")) {
+    const calcBase = Math.round((it.unit_price * (Number(it.conversion_divisor) || 1)) / (Number(it.conversion_factor) || 1));
+    saveWrap.hidden = !(it.unit_price > 0 && calcBase !== Math.round(Number(it.base_sale_price || 0)));
   }
   updateCartTotals();
 }
@@ -1432,6 +1479,9 @@ function renderCart() {
   }
 
   const showConsult = !!state.posConsultMode;
+  const canViewCost = hasPerm("view_cost_profit");
+  const canImport = hasPerm("manage_import");
+  const canEditQuick = !!state.currentUser;
   container.innerHTML = `
     <div class="table-wrap">
       <table>
@@ -1440,7 +1490,7 @@ function renderCart() {
             <th style="width:36px;">#</th>
             <th>Tên thuốc${showConsult ? " &amp; Tư vấn liều dùng" : ""}</th>
             <th style="width:128px;">ĐVT &amp; Quy đổi</th>
-            <th class="num" style="width:112px;">Đơn giá</th>
+            <th class="num" style="width:122px;">Đơn giá</th>
             <th style="width:115px;text-align:center;">Số lượng</th>
             <th class="num" style="width:118px;">Thành tiền</th>
             <th style="width:36px;"></th>
@@ -1449,17 +1499,34 @@ function renderCart() {
         <tbody>
           ${state.cart
             .map((it, idx) => {
+              const medObj = state.medicines.find((x) => x.id === it.medicine_id) || {
+                product_type: it.product_type,
+                unit: it.base_unit,
+                name: it.name,
+                image_url: it.image_url,
+              };
               const factor = Number(it.conversion_factor) || 1;
               const divisor = Number(it.conversion_divisor) || 1;
               const isDiv = divisor > 1 || ((POS_UNIT_RANK[it.sale_unit] || 2) < (POS_UNIT_RANK[it.base_unit] || 2) && factor === 1);
               const showConv = it.sale_unit !== it.base_unit || factor > 1 || divisor > 1;
               const baseUsed = (it.quantity * factor) / divisor;
+              const costLine = canViewCost && medObj.default_import_price != null ? ` · Giá nhập: <strong>${fmtCost(medObj.default_import_price)}</strong>` : "";
+              const calcBase = Math.round((Number(it.unit_price || 0) * divisor) / factor);
+              const showSavePrice = canImport && Number(it.unit_price || 0) > 0 && calcBase !== Math.round(Number(it.base_sale_price || 0));
               return `
               <tr>
                 <td>${idx + 1}</td>
                 <td>
-                  <strong>${esc(it.name)}</strong>
-                  <div class="muted" style="font-size:11.5px;">${esc(it.sku || "")} · Tồn: ${fmtNum(it.max_stock)} ${esc(it.base_unit)}</div>
+                  <div style="display:flex;align-items:flex-start;gap:9px;">
+                    ${renderMedThumb(medObj, "pos-cart-thumb")}
+                    <div style="min-width:0;flex:1;">
+                      <strong>${esc(it.name)}</strong>
+                      <div class="muted" style="font-size:11.5px;margin-top:2px;">
+                        ${esc(it.sku || "")} · Tồn: ${fmtQty(it.max_stock)} ${esc(it.base_unit)}${costLine}
+                        ${canEditQuick ? ` · <button type="button" class="pos-quick-btn" onclick="openPosQuickMedModal(${it.medicine_id})" title="Sửa giá nhập, giá bán & ảnh thật">✏️ Giá/Ảnh</button>` : ""}
+                      </div>
+                    </div>
+                  </div>
                   ${
                     showConsult
                       ? `<input type="text" class="input" style="margin-top:5px;padding:4px 8px;font-size:12px;"
@@ -1491,6 +1558,9 @@ function renderCart() {
                 <td class="num">
                   <input type="text" class="input num pos-price-input" value="${fmtDots(it.unit_price)}"
                          oninput="onCartPriceInput(${idx}, this)" />
+                  <div id="pos-save-price-wrap-${idx}" ${showSavePrice ? "" : "hidden"}>
+                    <button type="button" class="pos-save-price-btn" onclick="saveCartRowDefaultPrice(${idx})" title="Lưu thành giá bán mặc định trong kho">💾 Lưu giá</button>
+                  </div>
                 </td>
                 <td style="text-align:center;">
                   <div class="qty-stepper">
@@ -2291,6 +2361,8 @@ function openEditOpeningStockModal(medId) {
   document.getElementById("edit-os-import-price").value = fmtDots(Math.round(Number(med.default_import_price || 0)));
   document.getElementById("edit-os-sale-price").value = fmtDots(Math.round(Number(med.default_sale_price || 0)));
   document.getElementById("edit-os-expiry").value = med.nearest_expiry || "";
+  const imgInput = document.getElementById("edit-os-image");
+  if (imgInput) imgInput.value = med.image_url || "";
   openModal("modal-edit-opening-stock");
 }
 
@@ -2309,6 +2381,7 @@ async function submitEditOpeningStock(e) {
     import_price: parseMoney(document.getElementById("edit-os-import-price").value),
     sale_price: parseMoney(document.getElementById("edit-os-sale-price").value),
     expiry_date: document.getElementById("edit-os-expiry").value.trim(),
+    image_url: document.getElementById("edit-os-image")?.value.trim() || "",
   };
   try {
     const updated = await api(`/api/medicines/${medId}/opening-stock`, {
@@ -2318,6 +2391,143 @@ async function submitEditOpeningStock(e) {
     toast(`Đã cập nhật ${updated.sku} — Tồn: ${fmtQty(updated.valid_stock)} ${updated.unit}, Giá nhập: ${fmtCost(updated.default_import_price)}`);
     closeModal("modal-edit-opening-stock");
     await Promise.all([loadInventoryData(), loadPosData(), loadOverview()]);
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+function previewPosQuickImg() {
+  const medId = Number(document.getElementById("pq-med-id").value);
+  const med = state.medicines.find((m) => m.id === medId);
+  const url = (document.getElementById("pq-img-url").value || "").trim();
+  const prev = document.getElementById("pq-img-preview");
+  if (!prev) return;
+  const fallback = getMedFallbackEmoji(med);
+  if (url) {
+    prev.innerHTML = `<img src="${esc(url)}" alt="" onerror="this.parentElement.textContent='${fallback}'" />`;
+  } else {
+    prev.textContent = fallback;
+  }
+}
+
+function clearPosQuickImage() {
+  document.getElementById("pq-img-url").value = "";
+  previewPosQuickImg();
+}
+
+function openGoogleImgForQuickMed() {
+  const nm = document.getElementById("pq-med-name").textContent || "";
+  if (!nm || nm === "—") return;
+  window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(nm)}`, "_blank", "noopener");
+}
+
+function onMedImageFilePick(inputEl, targetInputId, previewBoxId = "") {
+  const file = inputEl.files && inputEl.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 220;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const w = Math.max(1, Math.round((img.width || maxDim) * scale));
+      const h = Math.max(1, Math.round((img.height || maxDim) * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      const tgt = document.getElementById(targetInputId);
+      if (tgt) tgt.value = dataUrl;
+      if (previewBoxId) previewPosQuickImg();
+      toast("Đã nén & gắn ảnh sản phẩm. Bấm Lưu để ghi vào kho.");
+    };
+    img.onerror = () => toast("Không đọc được file ảnh này.", "error");
+    img.src = String(reader.result || "");
+  };
+  reader.readAsDataURL(file);
+  inputEl.value = "";
+}
+
+function openPosQuickMedModal(medId) {
+  const med = state.medicines.find((m) => m.id === medId);
+  if (!med) return;
+  const canCost = hasPerm("view_cost_profit") && hasPerm("manage_import");
+  const canSale = hasPerm("manage_import");
+  document.getElementById("pq-med-id").value = String(med.id);
+  document.getElementById("pq-med-name").textContent = med.name;
+  document.getElementById("pq-med-meta").textContent = `${med.sku}${med.barcode ? ` · ${med.barcode}` : ""} · ĐVT: ${med.unit} · Tồn: ${fmtQty(med.valid_stock)}`;
+  document.querySelectorAll(".pq-unit-lbl").forEach((el) => { el.textContent = med.unit || "ĐV"; });
+
+  const impWrap = document.getElementById("pq-import-price-wrap");
+  const saleWrap = document.getElementById("pq-sale-price-wrap");
+  if (impWrap) impWrap.hidden = !canCost;
+  if (saleWrap) saleWrap.hidden = !canSale;
+  if (canCost) document.getElementById("pq-import-price").value = fmtDots(Math.round(Number(med.default_import_price || 0)));
+  if (canSale) document.getElementById("pq-sale-price").value = fmtDots(Math.round(Number(med.default_sale_price || 0)));
+
+  document.getElementById("pq-img-url").value = med.image_url || "";
+  previewPosQuickImg();
+  openModal("modal-pos-quick-med");
+}
+
+function _applyQuickUpdatedMedToState(updated) {
+  const idx = state.medicines.findIndex((m) => m.id === updated.id);
+  if (idx >= 0) state.medicines[idx] = { ...state.medicines[idx], ...updated };
+  state.cart.forEach((it) => {
+    if (it.medicine_id === updated.id) {
+      it.image_url = updated.image_url || "";
+      it.base_sale_price = Number(updated.default_sale_price || 0);
+      const factor = Number(it.conversion_factor) || 1;
+      const divisor = Number(it.conversion_divisor) || 1;
+      it.unit_price = Math.round((it.base_sale_price * factor) / divisor);
+    }
+  });
+  renderCart();
+  renderPosCatalog();
+  if (!document.getElementById("pos-search-dropdown")?.hidden) onPosSearchInput();
+}
+
+async function submitPosQuickMed(e) {
+  e.preventDefault();
+  const medId = Number(document.getElementById("pq-med-id").value);
+  const canCost = hasPerm("view_cost_profit") && hasPerm("manage_import");
+  const canSale = hasPerm("manage_import");
+  const payload = { image_url: document.getElementById("pq-img-url").value.trim() };
+  if (canCost) payload.import_price = parseMoney(document.getElementById("pq-import-price").value);
+  if (canSale) payload.sale_price = parseMoney(document.getElementById("pq-sale-price").value);
+  try {
+    const updated = await api(`/api/medicines/${medId}/pos-quick`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+    _applyQuickUpdatedMedToState(updated);
+    closeModal("modal-pos-quick-med");
+    toast(`Đã lưu giá & ảnh cho ${updated.name}`);
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+async function saveCartRowDefaultPrice(cartIdx) {
+  const it = state.cart[cartIdx];
+  if (!it) return;
+  const factor = Number(it.conversion_factor) || 1;
+  const divisor = Number(it.conversion_divisor) || 1;
+  const basePrice = Math.round((Number(it.unit_price || 0) * divisor) / factor);
+  try {
+    const updated = await api(`/api/medicines/${it.medicine_id}/pos-quick`, {
+      method: "PUT",
+      body: JSON.stringify({ sale_price: basePrice }),
+    });
+    it.base_sale_price = Number(updated.default_sale_price || 0);
+    const mIdx = state.medicines.findIndex((m) => m.id === updated.id);
+    if (mIdx >= 0) state.medicines[mIdx] = { ...state.medicines[mIdx], ...updated };
+    renderCart();
+    toast(`Đã lưu giá bán mặc định: ${fmtMoney(updated.default_sale_price)}/${updated.unit}`);
   } catch (err) {
     toast(err.message, "error");
   }
