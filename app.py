@@ -320,6 +320,11 @@ class PharmacyRequestHandler(BaseHTTPRequestHandler):
                 elif path == "/api/medicines/prices":
                     self._require_perm(user, "manage_import", "Tài khoản của bạn không có quyền sửa giá thuốc.")
                     self._send_json(services.update_medicine_prices(conn, body.get("items") or []))
+                elif m := re.fullmatch(r"/api/medicines/(\d+)/auto-image", path):
+                    res = services.auto_assign_medicine_image(conn, int(m.group(1)))
+                    if not perms.get("view_cost_profit") and res.get("medicine"):
+                        res["medicine"] = services.redact_medicines([res["medicine"]])[0]
+                    self._send_json(res)
                 elif path == "/api/suppliers":
                     self._require_perm(user, "manage_import", "Tài khoản của bạn không có quyền thêm nhà cung cấp.")
                     self._send_json(services.create_supplier(conn, body), HTTPStatus.CREATED)

@@ -5,11 +5,14 @@ from __future__ import annotations
 import base64
 import calendar
 import csv
+import html
 import io
 import json
 import re
 import secrets
 import sqlite3
+import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -5215,6 +5218,121 @@ def _validate_image_url(raw_url: Any) -> str:
     ):
         raise ValueError("Đường dẫn ảnh phải là http/https hoặc ảnh tải lên.")
     return image_url
+
+
+_VN_PHARMACY_IMG_DOMAINS = (
+    "nhathuoclongchau.com.vn", "pharmacity.vn", "nhathuocankhang.com", "trungtamthuoc.com",
+    "thuocbietduoc.com.vn", "medigoapp.com", "giathuoctot.com", "hasaki.vn", "guardian.com.vn",
+    "watsons.vn", "nhathuocminhchau.com", "nhathuocngocanh.com", "nhathuocthanthien.com.vn",
+    "nhathuocphuongchinh.com", "sieuthithuocviet.vn", "vivita.vn", "ecopharma.com.vn",
+    "traphaco.com.vn", "dhgpharma.com.vn", "hellobacsi.com", "bookingcare.vn",
+    "nhathuocviet.vn", "nhathuoc24h.vn", "phano.vn", "nhathuockhaihoan.com",
+    "nhathuoc365.vn", "nhathuocsuckhoe.com", "chiaki.vn", "nhathuocphuongngan.com",
+)
+_IMG_BLOCKED_DOMAINS = (
+    "shutterstock", "dreamstime", "istockphoto", "alamy", "123rf", "freepik",
+    "pixabay", "unsplash", "pexels", "nhanvan.vn", "fahasa.com", "opensourceecology",
+    "pinterest", "youtube.com", "tiktok.com",
+)
+_IMG_STOPWORDS = {
+    "hop", "vi", "vien", "lo", "chai", "tuyp", "goi", "ong", "cai", "chiec", "ml", "mg",
+    "gr", "g", "kg", "std", "mm", "at", "a.t", "dhg", "mkp", "hv", "vn", "hq", "tw3",
+    "tw1", "tw2", "nha", "thuoc", "cua", "va", "cho", "khong", "co", "duong", "tre", "em",
+    "nguoi", "lon", "loai", "new", "plus", "extra", "gold", "kids", "kid", "baby", "nho",
+    "to", "re", "dat", "mau", "xanh", "do", "vang", "trang", "hong", "tim", "den", "nau",
+}
+
+
+def _clean_image_search_query(name: str) -> str:
+    s = re.sub(r"^(?:mm|cpc1|hg|dp|cp|a\.?t|sp)\s+", "", str(name or "").strip(), flags=re.I)
+    s = re.sub(r"\([^)]*\)", " ", s)
+    s = re.sub(r"\bh/?\d+.*$", " ", s, flags=re.I)
+    s = re.sub(r"\*.*$", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def find_medicine_real_image(name: str, timeout: int = 7) -> str:
+    """Lookup a verified Vietnamese pharmacy packaging thumbnail URL for a product name; returns '' if uncertain."""
+    raw = str(name or "").strip()
+    if not raw or any(k in _excel.strip_vi_accents(raw) for k in ("chiet khau", "phi van chuyen", "tien thue")):
+        return ""
+    q_clean = _clean_image_search_query(raw)
+    m_tokens = [w for w in re.findall(r"[a-z0-9]+", _excel.strip_vi_accents(q_clean)) if len(w) >= 2 and w not in _IMG_STOPWORDS]
+    if not m_tokens:
+        return ""
+    brand_tok = m_tokens[0]
+    queries = (
+        f"{q_clean} nhathuoclongchau OR pharmacity OR trungtamthuoc OR nhathuocankhang",
+        f"{q_clean} thuốc",
+    )
+    for query in queries:
+        url = "https://www.bing.com/images/async?q=" + urllib.parse.quote(query) + "&first=1&count=12&cc=VN&mkt=vi-VN"
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                    "Accept-Language": "vi-VN,vi;q=0.9",
+                },
+            )
+            body = urllib.request.urlopen(req, timeout=timeout).read().decode("utf-8", "ignore")
+        except Exception:
+            continue
+
+        blocks = re.findall(r'm="(\{[^"]*?murl[^"]*?\})"', body)
+        best_url = ""
+        best_score = 0.0
+        for b in blocks[:12]:
+            try:
+                obj = json.loads(html.unescape(b))
+            except Exception:
+                continue
+            murl = str(obj.get("murl") or "")
+            turl = str(obj.get("turl") or "")
+            purl = str(obj.get("purl") or "")
+            title = str(obj.get("t") or "")
+            cand_thumb = turl or murl
+            if not cand_thumb.startswith("http"):
+                continue
+            low_urls = (purl + " " + murl).lower()
+            if any(bad in low_urls for bad in _IMG_BLOCKED_DOMAINS):
+                continue
+            cand_txt = _excel.strip_vi_accents(title + " " + purl)
+            cand_words = set(re.findall(r"[a-z0-9]+", cand_txt))
+            if brand_tok not in cand_words and brand_tok not in cand_txt:
+                continue
+            hits = sum(1 for t in m_tokens if (t in cand_words or (len(t) >= 4 and t in cand_txt)))
+            cov = hits / len(m_tokens)
+            is_vn_pharm = any(d in low_urls for d in _VN_PHARMACY_IMG_DOMAINS)
+            has_pharm_word = any(k in cand_txt for k in ("thuoc", "nha thuoc", "pharmacy", "duoc", "siro", "kem boi", "vien uong", "my pham", "vat tu"))
+            if len(m_tokens) == 1 and not is_vn_pharm:
+                continue
+            if cov < 0.65:
+                continue
+            if not is_vn_pharm and not (cov >= 0.85 and has_pharm_word):
+                continue
+            score = cov + (0.4 if is_vn_pharm else 0.0) + (0.1 if has_pharm_word else 0.0)
+            if score > best_score:
+                best_score = score
+                best_url = cand_thumb
+        if best_url:
+            return best_url
+    return ""
+
+
+def auto_assign_medicine_image(conn: sqlite3.Connection, med_id: int) -> dict[str, Any]:
+    med = conn.execute("SELECT * FROM medicines WHERE id = ?", (med_id,)).fetchone()
+    if not med:
+        raise ValueError("Không tìm thấy sản phẩm.")
+    img_url = find_medicine_real_image(med["name"])
+    if img_url:
+        conn.execute("UPDATE medicines SET image_url = ? WHERE id = ?", (img_url, med_id))
+        conn.commit()
+    items = [m for m in list_medicines_with_stock(conn, med["sku"]) if m["id"] == med_id]
+    if not items:
+        items = [m for m in list_medicines_with_stock(conn, "") if m["id"] == med_id]
+    return {"found": bool(img_url), "image_url": img_url, "medicine": items[0]}
 
 
 def quick_update_medicine_pos(

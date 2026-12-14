@@ -1883,6 +1883,20 @@ class PharmacySystemTests(unittest.TestCase):
             self.assertEqual(b["import_price"], 15000.0)
             self.assertEqual(b["sale_price"], 25000.0)
 
+        # Verify POST /api/medicines/<id>/auto-image saves real image when matched & returns found=False when blank
+        from unittest import mock
+
+        with mock.patch("services.find_medicine_real_image", return_value="https://ts4.mm.bing.net/th?id=OIP.test&pid=15.1"):
+            s_a1, a1 = self._req(f"/api/medicines/{med_id}/auto-image", method="POST", body={})
+        self.assertEqual(s_a1, 200)
+        self.assertTrue(a1["found"])
+        self.assertEqual(a1["medicine"]["image_url"], "https://ts4.mm.bing.net/th?id=OIP.test&pid=15.1")
+
+        with mock.patch("services.find_medicine_real_image", return_value=""):
+            s_a2, a2 = self._req(f"/api/medicines/{med_id}/auto-image", method="POST", body={})
+        self.assertEqual(s_a2, 200)
+        self.assertFalse(a2["found"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

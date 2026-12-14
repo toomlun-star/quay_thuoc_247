@@ -817,35 +817,13 @@ function togglePosConsultMode() {
   renderPosOrderTabs();
 }
 
-function getMedFallbackEmoji(m) {
-  const pt = (m?.product_type || "").toLowerCase();
-  const cat = (m?.category || "").toLowerCase();
-  const unit = (m?.unit || "").toLowerCase();
-  const nm = (m?.name || "").toLowerCase();
-  if (pt === "supply") {
-    if (nm.includes("khẩu trang") || nm.includes("mask")) return "😷";
-    if (nm.includes("bơm") || nm.includes("kim ")) return "💉";
-    if (nm.includes("máy") || nm.includes("nhiệt") || nm.includes("spo2")) return "🩺";
-    return "🩹";
-  }
-  if (pt === "cosmetic") {
-    if (nm.includes("son ") || nm.includes("lipice")) return "💄";
-    if (unit === "chai" || unit === "lọ" || unit === "tuýp") return "🧴";
-    return "✨";
-  }
-  if (pt === "tpcn") return "🌿";
-  if (cat.includes("mắt") || (unit === "lọ" && (nm.includes("nhỏ mắt") || nm.includes("rohto")))) return "💧";
-  if (unit === "tuýp" || unit === "hũ") return "🧴";
-  if (unit === "chai" || unit === "ống" || nm.includes("siro")) return "🧪";
-  return "💊";
-}
+const MED_PLACEHOLDER_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" fill="#e2e8f0" stroke="#cbd5e1"/><circle cx="8.5" cy="9.5" r="1.5" fill="#94a3b8" stroke="none"/><path d="M21 16l-5-4.5-4 3.5-3-2.5L3 17.5" stroke="#94a3b8"/></svg>`;
 
 function renderMedThumb(m, cls = "pos-drop-thumb") {
-  const fallback = getMedFallbackEmoji(m);
   if (m && m.image_url) {
-    return `<div class="${cls}"><img src="${esc(m.image_url)}" alt="" onerror="this.parentElement.textContent='${fallback}'" /></div>`;
+    return `<div class="${cls}"><img src="${esc(m.image_url)}" alt="" onerror="this.parentElement.innerHTML=MED_PLACEHOLDER_SVG" /></div>`;
   }
-  return `<div class="${cls}">${fallback}</div>`;
+  return `<div class="${cls}" title="Chưa có ảnh sản phẩm">${MED_PLACEHOLDER_SVG}</div>`;
 }
 
 function onPosSearchInput() {
@@ -2397,16 +2375,13 @@ async function submitEditOpeningStock(e) {
 }
 
 function previewPosQuickImg() {
-  const medId = Number(document.getElementById("pq-med-id").value);
-  const med = state.medicines.find((m) => m.id === medId);
   const url = (document.getElementById("pq-img-url").value || "").trim();
   const prev = document.getElementById("pq-img-preview");
   if (!prev) return;
-  const fallback = getMedFallbackEmoji(med);
   if (url) {
-    prev.innerHTML = `<img src="${esc(url)}" alt="" onerror="this.parentElement.textContent='${fallback}'" />`;
+    prev.innerHTML = `<img src="${esc(url)}" alt="" onerror="this.parentElement.innerHTML=MED_PLACEHOLDER_SVG" />`;
   } else {
-    prev.textContent = fallback;
+    prev.innerHTML = MED_PLACEHOLDER_SVG;
   }
 }
 
@@ -2419,6 +2394,31 @@ function openGoogleImgForQuickMed() {
   const nm = document.getElementById("pq-med-name").textContent || "";
   if (!nm || nm === "—") return;
   window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(nm)}`, "_blank", "noopener");
+}
+
+async function autoFetchPosQuickImage() {
+  const medId = Number(document.getElementById("pq-med-id").value);
+  const btn = document.getElementById("pq-auto-img-btn");
+  if (!medId || !btn) return;
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "⏳ Đang tìm...";
+  try {
+    const res = await api(`/api/medicines/${medId}/auto-image`, { method: "POST", body: "{}" });
+    if (res.found && res.image_url) {
+      document.getElementById("pq-img-url").value = res.image_url;
+      previewPosQuickImg();
+      if (res.medicine) _applyQuickUpdatedMedToState(res.medicine);
+      toast("Đã tìm thấy và cập nhật ảnh sản phẩm thực tế!");
+    } else {
+      toast("Chưa tìm được ảnh khớp chính xác cho mã này — chị dùng nút Tải ảnh hoặc Tìm Google nhé.", "error");
+    }
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
 }
 
 function onMedImageFilePick(inputEl, targetInputId, previewBoxId = "") {
