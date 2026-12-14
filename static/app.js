@@ -730,10 +730,19 @@ function renderPosCatalog() {
     return;
   }
 
-  grid.innerHTML = filtered
-    .map((m) => {
-      const disabled = m.valid_stock <= 0;
-      return `
+  const limit = !q && !cat ? 120 : 250;
+  const visible = filtered.slice(0, limit);
+  const moreHint =
+    filtered.length > visible.length
+      ? `<div class="muted" style="grid-column:1/-1;text-align:center;padding:8px;font-size:12px;">Đang hiển thị ${visible.length}/${filtered.length} mặt hàng — gõ tên hoặc chọn nhóm để lọc nhanh.</div>`
+      : "";
+
+  grid.innerHTML =
+    visible
+      .map((m) => {
+        const disabled = m.valid_stock <= 0;
+        const qtyDisp = Number(m.valid_stock || 0).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+        return `
         <div class="med-tile ${disabled ? "disabled" : ""}" onclick="${disabled ? "" : `addToCart(${m.id})`}">
           <div>
             <div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:4px;">
@@ -746,13 +755,13 @@ function renderPosCatalog() {
           <div class="med-tile-foot">
             <span class="med-price">${fmtMoney(m.default_sale_price)}/${esc(m.unit)}</span>
             <span class="badge ${m.valid_stock > m.min_stock ? "badge-ok" : m.valid_stock > 0 ? "badge-warn" : "badge-danger"}">
-              Tồn: ${m.valid_stock}
+              Tồn: ${qtyDisp}
             </span>
           </div>
         </div>
       `;
-    })
-    .join("");
+      })
+      .join("") + moreHint;
 }
 
 function togglePosQuickCatalog() {
@@ -1939,21 +1948,27 @@ function renderOpeningStockPreview() {
   _recalcOpeningStockPreviewSummary();
   const tbody = document.getElementById("op-stock-preview-body");
   if (!tbody) return;
-  tbody.innerHTML = rows
-    .map((r, idx) => {
-      const hasErr = r.errors && r.errors.length > 0;
-      const hasWarn = r.warnings && r.warnings.length > 0;
-      const statusBadge = hasErr
-        ? `<span class="badge badge-danger">Lỗi</span>`
-        : r.matched_existing
-        ? `<span class="badge badge-ok">Khớp thuốc cũ</span>`
-        : `<span class="badge badge-info">Tạo thuốc mới</span>`;
-      const issues = [
-        ...(r.errors || []).map((e) => `<div style="color:#dc2626;font-size:11px;">⛔ ${esc(e)}</div>`),
-        ...(r.warnings || []).map((w) => `<div style="color:#b45309;font-size:11px;">⚠️ ${esc(w)}</div>`),
-      ].join("");
-      const ptypeLbl = r.product_type === "rx" ? "Kê đơn (Rx)" : r.product_type === "tpcn" ? "TPCN" : "Không kê đơn";
-      return `
+  const shown = rows.slice(0, 200);
+  const moreNote =
+    rows.length > shown.length
+      ? `<tr><td colspan="11" class="muted" style="text-align:center;padding:10px;">Đang xem trước 200 / ${rows.length} dòng đầu tiên (toàn bộ ${rows.length} dòng hợp lệ vẫn sẽ được nạp khi bấm Chốt nhập).</td></tr>`
+      : "";
+  tbody.innerHTML =
+    shown
+      .map((r, idx) => {
+        const hasErr = r.errors && r.errors.length > 0;
+        const hasWarn = r.warnings && r.warnings.length > 0;
+        const statusBadge = hasErr
+          ? `<span class="badge badge-danger">Lỗi</span>`
+          : r.matched_existing
+          ? `<span class="badge badge-ok">Khớp thuốc cũ</span>`
+          : `<span class="badge badge-info">Tạo thuốc mới</span>`;
+        const issues = [
+          ...(r.errors || []).map((e) => `<div style="color:#dc2626;font-size:11px;">⛔ ${esc(e)}</div>`),
+          ...(r.warnings || []).map((w) => `<div style="color:#b45309;font-size:11px;">⚠️ ${esc(w)}</div>`),
+        ].join("");
+        const ptypeLbl = r.product_type === "rx" ? "Kê đơn (Rx)" : r.product_type === "tpcn" ? "TPCN" : "Không kê đơn";
+        return `
         <tr style="${hasErr ? "background:#fef2f2;" : hasWarn ? "background:#fffbeb;" : ""}">
           <td>#${r.row_num}</td>
           <td>${statusBadge}${issues}</td>
@@ -1974,7 +1989,7 @@ function renderOpeningStockPreview() {
             <div class="muted" style="font-size:11px;">${r.conversion_factor > 1 ? `1 ${esc(r.import_unit)} = ${r.conversion_factor} ${esc(r.base_unit)}` : "Quy đổi 1"}</div>
           </td>
           <td class="num">
-            <strong>${fmtDots(r.base_qty)}</strong>
+            <strong>${fmtQty(r.base_qty)}</strong>
             ${r.conversion_factor > 1 ? `<div class="muted" style="font-size:11px;">(${r.import_qty} ${esc(r.import_unit)})</div>` : ""}
           </td>
           <td class="num">${fmtMoney(r.base_import_price)}</td>
@@ -1983,8 +1998,8 @@ function renderOpeningStockPreview() {
           <td><button type="button" class="btn btn-ghost btn-xs" onclick="removeOpeningStockPreviewRow(${idx})" title="Bỏ dòng này">✕</button></td>
         </tr>
       `;
-    })
-    .join("");
+      })
+      .join("") + moreNote;
 }
 
 function removeOpeningStockPreviewRow(idx) {
@@ -2114,18 +2129,48 @@ async function loadInventoryData() {
   }
 }
 
+function fmtQty(v) {
+  return Number(v || 0).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+}
+
+function toggleInvShowAll() {
+  state.invShowAll = !state.invShowAll;
+  renderInventoryTables();
+}
+
 function renderInventoryTables() {
   const q = (document.getElementById("inv-search").value || "").trim().toLowerCase();
-  const meds = state.medicines.filter(
-    (m) =>
+  const f = document.getElementById("inv-stock-filter")?.value || "all";
+  const meds = state.medicines.filter((m) => {
+    const matchQ =
       !q ||
       m.name.toLowerCase().includes(q) ||
       m.sku.toLowerCase().includes(q) ||
       (m.barcode || "").toLowerCase().includes(q) ||
-      (m.active_ingredient || "").toLowerCase().includes(q)
-  );
+      (m.active_ingredient || "").toLowerCase().includes(q) ||
+      (m.category || "").toLowerCase().includes(q);
+    if (!matchQ) return false;
+    if (f === "in_stock") return Number(m.valid_stock || 0) > 0;
+    if (f === "zero_cost") return Number(m.default_import_price || 0) <= 0;
+    if (f === "zero_sale") return Number(m.default_sale_price || 0) <= 0;
+    if (f === "out") return Number(m.valid_stock || 0) <= 0;
+    return true;
+  });
 
-  document.getElementById("inv-medicines-body").innerHTML = meds
+  const limit = state.invShowAll || q ? meds.length : 120;
+  const shownMeds = meds.slice(0, limit);
+  const canEdit = hasPerm("manage_import");
+  const countLbl = document.getElementById("inv-count-label");
+  if (countLbl) {
+    countLbl.textContent = `Hiển thị ${shownMeds.length} / ${meds.length} mặt hàng${state.medicines.length !== meds.length ? ` (tổng kho ${state.medicines.length})` : ""}`;
+  }
+  const showAllBtn = document.getElementById("btn-inv-show-all");
+  if (showAllBtn) {
+    showAllBtn.hidden = meds.length <= 120 || !!q;
+    showAllBtn.textContent = state.invShowAll ? "Thu gọn (120 dòng)" : `Xem tất cả (${meds.length})`;
+  }
+
+  document.getElementById("inv-medicines-body").innerHTML = shownMeds
     .map(
       (m) => `<tr>
         <td>
@@ -2138,7 +2183,7 @@ function renderInventoryTables() {
         </td>
         <td>${esc(m.category)}</td>
         <td>${renderProductTypeBadge(m, true)}</td>
-        <td class="num"><strong>${m.valid_stock}</strong> ${esc(m.unit)}</td>
+        <td class="num"><strong>${fmtQty(m.valid_stock)}</strong> ${esc(m.unit)}</td>
         <td class="num">${m.min_stock}</td>
         <td class="num">${fmtCost(m.default_import_price)}</td>
         <td class="num">${fmtMoney(m.default_sale_price)}</td>
@@ -2146,19 +2191,25 @@ function renderInventoryTables() {
         <td><span class="badge ${m.stock_status === "ok" ? "badge-ok" : m.stock_status === "low" ? "badge-warn" : "badge-danger"}">
           ${m.stock_status === "ok" ? "Đủ hàng" : m.stock_status === "low" ? "Sắp hết" : "Hết hàng"}
         </span></td>
-        <td><button class="btn btn-secondary btn-xs" onclick="openBarcodeModal(${m.id})">🏷️ In tem</button></td>
+        <td class="row-gap">
+          ${canEdit ? `<button class="btn btn-secondary btn-xs" onclick="openEditOpeningStockModal(${m.id})" title="Sửa tồn đầu & giá nhập">✏️ Sửa tồn &amp; giá</button>` : ""}
+          <button class="btn btn-secondary btn-xs" onclick="openBarcodeModal(${m.id})">🏷️ Tem</button>
+        </td>
       </tr>`
     )
     .join("");
 
-  const batches = state.batches.filter(
-    (b) =>
-      b.quantity_remaining > 0 &&
-      (!q ||
-        b.medicine_name.toLowerCase().includes(q) ||
-        b.batch_no.toLowerCase().includes(q) ||
-        (b.barcode || "").toLowerCase().includes(q))
-  );
+  const batches = state.batches
+    .filter(
+      (b) =>
+        b.quantity_remaining > 0 &&
+        (!q ||
+          b.medicine_name.toLowerCase().includes(q) ||
+          b.sku.toLowerCase().includes(q) ||
+          b.batch_no.toLowerCase().includes(q) ||
+          (b.barcode || "").toLowerCase().includes(q))
+    )
+    .slice(0, limit);
   document.getElementById("inv-batches-body").innerHTML = batches
     .map(
       (b) => `<tr>
@@ -2167,14 +2218,59 @@ function renderInventoryTables() {
         <td><code>${esc(b.batch_no)}</code></td>
         <td>${esc(b.expiry_date)}</td>
         <td class="num">${b.days_left}</td>
-        <td class="num">${b.quantity_initial}</td>
-        <td class="num"><strong>${b.quantity_remaining}</strong> ${esc(b.unit)}</td>
+        <td class="num">${fmtQty(b.quantity_initial)}</td>
+        <td class="num"><strong>${fmtQty(b.quantity_remaining)}</strong> ${esc(b.unit)}</td>
         <td class="num">${fmtCost(b.import_price)}</td>
         <td>${renderExpiryBadge(b.days_left)}</td>
-        <td><button class="btn btn-secondary btn-xs" onclick="openBarcodeModal(${b.medicine_id}, ${b.id}, ${Math.min(12, b.quantity_remaining)})">🏷️ In tem</button></td>
+        <td><button class="btn btn-secondary btn-xs" onclick="openBarcodeModal(${b.medicine_id}, ${b.id}, ${Math.min(12, Math.max(1, Math.round(b.quantity_remaining)))})">🏷️ In tem</button></td>
       </tr>`
     )
     .join("");
+}
+
+function openEditOpeningStockModal(medId) {
+  const med = state.medicines.find((m) => m.id === medId);
+  if (!med) return;
+  document.getElementById("edit-os-id").value = String(med.id);
+  document.getElementById("edit-os-name").value = med.name || "";
+  document.getElementById("edit-os-sku").value = med.sku || "";
+  document.getElementById("edit-os-barcode").value = med.barcode || "";
+  document.getElementById("edit-os-unit").value = med.unit || "";
+  document.getElementById("edit-os-category").value = med.category || "Thuốc khác";
+  document.getElementById("edit-os-min-stock").value = String(med.min_stock ?? 10);
+  document.getElementById("edit-os-qty").value = String(Number(med.valid_stock || 0));
+  document.getElementById("edit-os-import-price").value = fmtDots(Math.round(Number(med.default_import_price || 0)));
+  document.getElementById("edit-os-sale-price").value = fmtDots(Math.round(Number(med.default_sale_price || 0)));
+  document.getElementById("edit-os-expiry").value = med.nearest_expiry || "";
+  openModal("modal-edit-opening-stock");
+}
+
+async function submitEditOpeningStock(e) {
+  e.preventDefault();
+  const medId = Number(document.getElementById("edit-os-id").value);
+  const payload = {
+    name: document.getElementById("edit-os-name").value.trim(),
+    sku: document.getElementById("edit-os-sku").value.trim(),
+    barcode: document.getElementById("edit-os-barcode").value.trim(),
+    unit: document.getElementById("edit-os-unit").value.trim(),
+    category: document.getElementById("edit-os-category").value.trim(),
+    min_stock: Number(document.getElementById("edit-os-min-stock").value || 0),
+    opening_qty: Number(document.getElementById("edit-os-qty").value || 0),
+    import_price: parseMoney(document.getElementById("edit-os-import-price").value),
+    sale_price: parseMoney(document.getElementById("edit-os-sale-price").value),
+    expiry_date: document.getElementById("edit-os-expiry").value.trim(),
+  };
+  try {
+    const updated = await api(`/api/medicines/${medId}/opening-stock`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+    toast(`Đã cập nhật ${updated.sku} — Tồn: ${fmtQty(updated.valid_stock)} ${updated.unit}, Giá nhập: ${fmtCost(updated.default_import_price)}`);
+    closeModal("modal-edit-opening-stock");
+    await Promise.all([loadInventoryData(), loadPosData(), loadOverview()]);
+  } catch (err) {
+    toast(err.message, "error");
+  }
 }
 
 const UNIT_OPTIONS = [
@@ -3173,10 +3269,15 @@ function renderStocktakeRows() {
   });
 
   const tbody = document.getElementById("st-rows-body");
-  tbody.innerHTML = filtered.length
-    ? filtered
+  const shown = filtered.slice(0, q || onlyDiff ? filtered.length : 120);
+  const moreRow =
+    filtered.length > shown.length
+      ? `<tr><td colspan="8" class="muted" style="text-align:center;padding:8px;">Đang hiển thị ${shown.length} / ${filtered.length} lô — gõ tên hoặc mã hàng để tìm nhanh.</td></tr>`
+      : "";
+  tbody.innerHTML = shown.length
+    ? shown
         .map((r) => {
-          const diff = r.actual_qty - r.system_qty;
+          const diff = Number((r.actual_qty - r.system_qty).toFixed(4));
           const diffVal = diff * r.import_price;
           const diffBadge =
             diff === 0
@@ -3188,9 +3289,9 @@ function renderStocktakeRows() {
             <td><code>${esc(r.sku)}</code></td>
             <td><strong>${esc(r.medicine_name)}</strong></td>
             <td><code>${esc(r.batch_no)}</code><div class="muted">HSD: ${esc(r.expiry_date)}</div></td>
-            <td class="num">${r.system_qty} ${esc(r.unit)}</td>
+            <td class="num">${fmtQty(r.system_qty)} ${esc(r.unit)}</td>
             <td>
-              <input type="number" class="input input-num-sm" min="0" value="${r.actual_qty}"
+              <input type="number" class="input input-num-sm" min="0" step="0.01" value="${r.actual_qty}"
                      onchange="onStocktakeQtyChange(${r.batch_id}, this.value)" />
             </td>
             <td class="num" id="st-diff-${r.batch_id}">${diffBadge}</td>
@@ -3202,7 +3303,7 @@ function renderStocktakeRows() {
             </td>
           </tr>`;
         })
-        .join("")
+        .join("") + moreRow
     : `<tr><td colspan="8" class="empty-state">Không có lô thuốc nào phù hợp bộ lọc.</td></tr>`;
 
   updateStocktakeSummary();
@@ -3211,7 +3312,7 @@ function renderStocktakeRows() {
 function onStocktakeQtyChange(batchId, val) {
   const row = state.stocktakeRows.find((r) => r.batch_id === batchId);
   if (!row) return;
-  row.actual_qty = Math.max(0, parseInt(val, 10) || 0);
+  row.actual_qty = Math.max(0, Math.round((parseFloat(val) || 0) * 10000) / 10000);
   const diff = row.actual_qty - row.system_qty;
   const diffVal = diff * row.import_price;
 
@@ -4047,6 +4148,11 @@ function onNewStaffRoleGroupChange(rg) {
 
 async function submitNewStaff(e) {
   e.preventDefault();
+  const pinVal = (document.getElementById("stf-pin")?.value || "").trim();
+  if (!/^\d{8,}$/.test(pinVal)) {
+    toast("Mã PIN phải gồm ít nhất 8 chữ số (0-9).", "error");
+    return;
+  }
   try {
     const stf = await api("/api/staff", {
       method: "POST",
@@ -4054,7 +4160,7 @@ async function submitNewStaff(e) {
         name: document.getElementById("stf-name").value,
         username: document.getElementById("stf-username")?.value || "",
         role_group: document.getElementById("stf-role-group")?.value || "staff",
-        pin: document.getElementById("stf-pin")?.value || "0000",
+        pin: pinVal,
         role: document.getElementById("stf-role").value,
         phone: document.getElementById("stf-phone").value,
         commission_pct: Number(document.getElementById("stf-comm").value) || 0,
@@ -6018,7 +6124,11 @@ async function logoutCurrentStaff() {
 async function submitChangeOwnPin(e) {
   e.preventDefault();
   const old_pin = document.getElementById("own-old-pin").value;
-  const new_pin = document.getElementById("own-new-pin").value;
+  const new_pin = document.getElementById("own-new-pin").value.trim();
+  if (!/^\d{8,}$/.test(new_pin)) {
+    toast("Mã PIN mới phải gồm ít nhất 8 chữ số (0-9).", "error");
+    return;
+  }
   try {
     await api("/api/auth/change-pin", {
       method: "POST",
@@ -6186,6 +6296,11 @@ async function saveStaffPermissions(e) {
   for (const k of PERM_KEYS) {
     permissions[k] = !!document.getElementById(`perm-chk-${k}`)?.checked;
   }
+  const newPin = document.getElementById("perm-new-pin").value.trim();
+  if (newPin && !/^\d{8,}$/.test(newPin)) {
+    toast("Mã PIN mới phải gồm ít nhất 8 chữ số (0-9).", "error");
+    return;
+  }
   const payload = {
     name: document.getElementById("perm-name").value.trim(),
     username: document.getElementById("perm-username").value.trim(),
@@ -6195,7 +6310,7 @@ async function saveStaffPermissions(e) {
     commission_pct: Number(document.getElementById("perm-comm").value) || 0,
     base_salary: parseMoney(document.getElementById("perm-base-salary")?.value || "7000000"),
     responsibility_allowance: parseMoney(document.getElementById("perm-resp-allow")?.value || "500000"),
-    new_pin: document.getElementById("perm-new-pin").value.trim(),
+    new_pin: newPin,
     is_active: document.getElementById("perm-active").checked,
     permissions,
   };

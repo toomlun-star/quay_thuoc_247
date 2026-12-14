@@ -218,15 +218,23 @@ def logout_session(conn: sqlite3.Connection, token: str) -> None:
         conn.commit()
 
 
+MIN_PIN_LENGTH = 8
+
+
+def _validate_pin(pin_value: Any) -> str:
+    pin_clean = str(pin_value or "").strip()
+    if not re.fullmatch(rf"\d{{{MIN_PIN_LENGTH},}}", pin_clean):
+        raise ValueError(f"Mã PIN phải gồm ít nhất {MIN_PIN_LENGTH} chữ số (0-9).")
+    return pin_clean
+
+
 def change_own_pin(conn: sqlite3.Connection, staff_id: int, old_pin: str, new_pin: str) -> dict[str, Any]:
     row = conn.execute("SELECT * FROM staff WHERE id = ? AND is_active = 1", (staff_id,)).fetchone()
     if not row:
         raise ValueError("Không tìm thấy tài khoản nhân viên.")
     if _db.hash_pin(old_pin) != (row["pin_hash"] or ""):
         raise AuthError("Mã PIN hiện tại không đúng.")
-    new_clean = str(new_pin or "").strip()
-    if len(new_clean) < 4:
-        raise ValueError("Mã PIN mới phải có ít nhất 4 ký tự/số.")
+    new_clean = _validate_pin(new_pin)
     conn.execute("UPDATE staff SET pin_hash = ? WHERE id = ?", (_db.hash_pin(new_clean), staff_id))
     conn.commit()
     return {"ok": True}
@@ -249,9 +257,7 @@ def create_staff(conn: sqlite3.Connection, data: dict[str, Any]) -> dict[str, An
     rg = (data.get("role_group") or "staff").strip().lower()
     if rg not in _db.ROLE_PERMISSION_PRESETS:
         rg = "staff"
-    pin_raw = str(data.get("pin") or "0000").strip()
-    if len(pin_raw) < 4:
-        raise ValueError("Mã PIN phải có ít nhất 4 ký tự/số.")
+    pin_raw = _validate_pin(data.get("pin"))
 
     raw_user = (data.get("username") or "").strip().lower()
     if not raw_user:
@@ -348,9 +354,7 @@ def update_staff_account(conn: sqlite3.Connection, staff_id: int, data: dict[str
     pin_hash = existing["pin_hash"]
     new_pin = str(data.get("new_pin") or data.get("pin") or "").strip()
     if new_pin:
-        if len(new_pin) < 4:
-            raise ValueError("Mã PIN mới phải có ít nhất 4 ký tự/số.")
-        pin_hash = _db.hash_pin(new_pin)
+        pin_hash = _db.hash_pin(_validate_pin(new_pin))
 
     conn.execute(
         """UPDATE staff
@@ -1368,7 +1372,7 @@ def create_stocktake_order(conn: sqlite3.Connection, data: dict[str, Any]) -> di
 
         for it in items:
             batch_id = int(it["batch_id"])
-            actual_qty = int(it["actual_qty"])
+            actual_qty = round(float(it["actual_qty"]), 4)
             if actual_qty < 0:
                 raise ValueError("Số lượng thực tế kiểm đếm không được âm.")
             reason = (it.get("reason") or "").strip()
@@ -1385,8 +1389,8 @@ def create_stocktake_order(conn: sqlite3.Connection, data: dict[str, Any]) -> di
             if not batch:
                 raise ValueError(f"Không tìm thấy lô thuốc ID {batch_id}.")
 
-            system_qty = int(batch["quantity_remaining"])
-            diff_qty = actual_qty - system_qty
+            system_qty = round(float(batch["quantity_remaining"]), 4)
+            diff_qty = round(actual_qty - system_qty, 4)
             cost_price = float(batch["import_price"])
             diff_value = diff_qty * cost_price
 
@@ -1458,9 +1462,9 @@ def balance_stocktake_order(conn: sqlite3.Connection, stocktake_id: int) -> dict
             batch = conn.execute("SELECT quantity_remaining, import_price FROM batches WHERE id = ?", (it["batch_id"],)).fetchone()
             if not batch:
                 continue
-            system_qty = int(batch["quantity_remaining"])
-            actual_qty = int(it["actual_qty"])
-            diff_qty = actual_qty - system_qty
+            system_qty = round(float(batch["quantity_remaining"]), 4)
+            actual_qty = round(float(it["actual_qty"]), 4)
+            diff_qty = round(actual_qty - system_qty, 4)
             cost_price = float(batch["import_price"])
             diff_value = diff_qty * cost_price
 
@@ -1580,7 +1584,7 @@ def create_sale_order(conn: sqlite3.Connection, data: dict[str, Any], *, max_dis
 
         for it in items:
             med_id = int(it["medicine_id"])
-            req_qty = int(it.get("quantity") or 0)
+            req_qty = round(float(it.get("quantity") or 0), 4)
             if req_qty <= 0:
                 raise ValueError("Số lượng bán phải lớn hơn 0.")
 
@@ -4314,9 +4318,9 @@ def export_opening_stock_xlsx(conn: sqlite3.Connection, include_existing: bool =
 
 def _map_opening_columns(header_row: list[Any]) -> dict[str, int]:
     aliases = {
-        "sku": ("ma sku", "sku", "ma hang", "ma thuoc"),
+        "sku": ("ma sku", "sku", "ma hang hoa", "ma hang", "ma thuoc"),
         "barcode": ("ma vach", "barcode", "ean", "ean13"),
-        "name": ("ten thuoc", "ten hang", "ten san pham", "hang hoa", "medicine_name", "ten"),
+        "name": ("ten thuoc", "ten hang hoa", "ten hang", "ten san pham", "hang hoa", "medicine_name", "ten"),
         "active_ingredient": ("hoat chat", "thanh phan"),
         "category": ("nhom thuoc", "nhom hang", "danh muc", "nhom", "category"),
         "product_type": ("phan loai", "loai thuoc", "ke don", "rx", "product_type"),
@@ -4325,21 +4329,161 @@ def _map_opening_columns(header_row: list[Any]) -> dict[str, int]:
         "conversion_factor": ("quy doi", "he so quy doi", "he so", "conversion"),
         "batch_no": ("so lo", "lo sx", "ma lo", "lo", "batch"),
         "expiry_date": ("han su dung", "hsd", "ngay het han", "han dung", "expiry"),
-        "qty": ("so luong ton", "ton dau ky", "so luong", "sl ton", "sl nhap", "ton kho", "quantity", "sl"),
+        "qty": ("so luong ton", "ton dau ky", "so luong", "sl ton", "sl nhap", "ton kho", "ton", "quantity", "sl"),
         "import_price": ("gia von", "gia nhap", "don gia von", "don gia nhap", "import price"),
         "sale_price": ("gia ban le", "gia ban", "don gia ban", "sale price"),
         "min_stock": ("dinh muc toi thieu", "dinh muc", "ton toi thieu", "min stock"),
     }
     col_map: dict[str, int] = {}
-    norm_headers = [_excel.strip_vi_accents(str(h or "")) for h in header_row]
+    norm_headers = [_excel.strip_vi_accents(str(h or "")).strip() for h in header_row]
     for field, keys in aliases.items():
+        # First pass: exact header match; second pass: substring match
+        matched_idx = None
         for idx, h in enumerate(norm_headers):
-            if not h:
-                continue
-            if any(k == h or k in h for k in keys):
-                col_map[field] = idx
+            if h and any(k == h for k in keys):
+                matched_idx = idx
                 break
+        if matched_idx is None:
+            for idx, h in enumerate(norm_headers):
+                if h and any(k in h for k in keys) and idx not in col_map.values():
+                    matched_idx = idx
+                    break
+        if matched_idx is not None:
+            col_map[field] = matched_idx
     return col_map
+
+
+_UNIT_NORMALIZE_MAP: dict[str, str] = {
+    "lo": "Lọ",
+    "lọ": "Lọ",
+    "tub": "Tuýp",
+    "tuyp": "Tuýp",
+    "túyp": "Tuýp",
+    "tuýp": "Tuýp",
+    "tubv": "Tuýp",
+    "tuip": "Tuýp",
+    "vien": "Viên",
+    "viên": "Viên",
+    "hop": "Hộp",
+    "hộp": "Hộp",
+    "vi": "Vỉ",
+    "vỉ": "Vỉ",
+    "goi": "Gói",
+    "gói": "Gói",
+    "chai": "Chai",
+    "cai": "Cái",
+    "cái": "Cái",
+    "chiec": "Chiếc",
+    "chiếc": "Chiếc",
+    "bich": "Bịch",
+    "bịch": "Bịch",
+    "bo": "Bộ",
+    "bộ": "Bộ",
+    "cuon": "Cuộn",
+    "cuộn": "Cuộn",
+    "hu": "Hũ",
+    "hũ": "Hũ",
+    "mieng": "Miếng",
+    "miếng": "Miếng",
+    "que": "Que",
+    "thoi": "Thỏi",
+    "thỏi": "Thỏi",
+    "binh": "Bình",
+    "bình": "Bình",
+    "banh": "Bánh",
+    "bánh": "Bánh",
+    "la": "Lá",
+    "lá": "Lá",
+    "lieu": "Liều",
+    "liều": "Liều",
+    "ong": "Ống",
+    "ống": "Ống",
+    "tui": "Túi",
+    "túi": "Túi",
+}
+
+
+def normalize_unit(raw_unit: Any, default: str = "Cái") -> str:
+    s = str(raw_unit or "").strip()
+    if not s:
+        return default
+    low = _excel.strip_vi_accents(s)
+    return _UNIT_NORMALIZE_MAP.get(low, s)
+
+
+def infer_category_and_prefix(name: str, existing_category: str = "") -> tuple[str, str]:
+    """Classify medicine/product into a readable category + memorable SKU prefix (TH/VT/TP/MP)."""
+    cat_clean = str(existing_category or "").strip()
+    s = _excel.strip_vi_accents(name or "")
+    vt_kw = (
+        "bom ", "kim tiem", "bong ", "gac ", "bang keo", "urgo", "khau trang", "bao cao su", "bcs",
+        "nuoc muoi", "natri clorid", "oxy gia", "povidon", "con ", "que thu", "nhiet ke", "gang tay",
+        "mieng dan", "day truyen", "ong hut", "kep ", "tam bong", "binh sua", "num ti", "ro luoi",
+        "dung dich ve sinh", "clyster", "thut ", "xong ", "xit mui muoi", "sterimar",
+    )
+    mp_kw = (
+        "sua rua mat", "kem duong", "chong nang", "serum", "toner", "tay trang", "dau goi", "dau xa",
+        "sua tam", "xit khoang", "son ", "mat na", "tri mun", "duong am", "duong da", "lan nach",
+        "xit nach", "cham soc da", "kem ne", "kem boi da liu", "giam tham", "body ", "lotion",
+    )
+    tp_kw = (
+        "vitamin", "tpcn", "kem ", "zinc", "zin c", "canxi", "calcium", "sat ", "iron", "omega", "dha",
+        "d3", "k2", "yen ", "sam ", "dong trung", "ginkgo", "bo nao", "hoat huyet", "bo gan", "mat gan",
+        "men vi sinh", "men tieu hoa", "probio", "collagen", "glucosamin", "tang de khang", "siro an ngon",
+        "nhuy hoa", "tinh dau", "dau ca", "bo mat", "bo phoi", "dau gac", "magie", "b6", "b1 ", "3b",
+    )
+    if cat_clean:
+        clow = _excel.strip_vi_accents(cat_clean)
+        if "vat tu" in clow:
+            return cat_clean, "VT"
+        if "my pham" in clow:
+            return cat_clean, "MP"
+        if "vitamin" in clow or "tpcn" in clow or "bo sung" in clow:
+            return cat_clean, "TP"
+        if cat_clean != "Thuốc khác":
+            return cat_clean, "TH"
+
+    if any(k in s for k in vt_kw):
+        return cat_clean or "Vật tư y tế", "VT"
+    if any(k in s for k in mp_kw):
+        return cat_clean or "Dược mỹ phẩm", "MP"
+    if any(k in s for k in tp_kw):
+        return cat_clean or "Vitamin & TPCN", "TP"
+    if any(k in s for k in ("amox", "augmentin", "cefix", "cefuro", "azithro", "cipro", "klamentin", "khang sinh")):
+        return cat_clean or "Kháng sinh", "TH"
+    if any(k in s for k in ("paracetamol", "panadol", "efferalgan", "hapacol", "ibuprofen", "ha sot", "giam dau")):
+        return cat_clean or "Giảm đau - Hạ sốt", "TH"
+    if any(k in s for k in ("da day", "omeprazol", "pantoprazol", "berberin", "oresol", "smecta", "tieu hoa", "entero")):
+        return cat_clean or "Tiêu hóa", "TH"
+    if any(k in s for k in ("ho ", "cam cum", "di ung", "loratadin", "cetirizin", "desloratadin", "viem mui", "siro ho")):
+        return cat_clean or "Dị ứng - Hô hấp", "TH"
+    return cat_clean or "Thuốc khác", "TH"
+
+
+def next_readable_sku(conn: sqlite3.Connection, prefix: str, used_skus: set[str] | None = None) -> str:
+    pfx = re.sub(r"[^A-Z0-9]", "", prefix.upper()) or "TH"
+    rows = conn.execute("SELECT sku FROM medicines WHERE sku LIKE ?", (f"{pfx}%",)).fetchall()
+    max_num = 0
+    pat = re.compile(rf"^{re.escape(pfx)}(\d+)$")
+    for r in rows:
+        m = pat.match(str(r["sku"] or "").upper())
+        if m:
+            max_num = max(max_num, int(m.group(1)))
+    if used_skus:
+        for s in used_skus:
+            m = pat.match(s.upper())
+            if m:
+                max_num = max(max_num, int(m.group(1)))
+    cand_num = max_num + 1
+    while True:
+        cand = f"{pfx}{cand_num:04d}"
+        if (used_skus is None or cand not in used_skus) and not conn.execute(
+            "SELECT 1 FROM medicines WHERE LOWER(sku) = LOWER(?)", (cand,)
+        ).fetchone():
+            if used_skus is not None:
+                used_skus.add(cand)
+            return cand
+        cand_num += 1
 
 
 def _normalize_product_type_cell(raw_val: Any) -> str:
@@ -4389,8 +4533,12 @@ def parse_opening_stock_file(conn: sqlite3.Connection, data: dict[str, Any]) -> 
     by_name = {str(m["name"]).strip().lower(): m for m in meds if m["name"]}
 
     today_str = _today().strftime("%Y-%m-%d")
+    default_expiry_str = (_today() + timedelta(days=365)).strftime("%Y-%m-%d")
+    has_expiry_col = "expiry_date" in col_map
+    has_sale_col = "sale_price" in col_map
     auto_batch_tag = _today().strftime("TDK%y%m")
     parsed_rows: list[dict[str, Any]] = []
+    used_preview_skus: set[str] = {str(m["sku"]).strip().upper() for m in meds if m["sku"]}
 
     def _cell(r: list[Any], key: str) -> Any:
         ci = col_map.get(key)
@@ -4398,21 +4546,29 @@ def parse_opening_stock_file(conn: sqlite3.Connection, data: dict[str, Any]) -> 
 
     for row_num, r in enumerate(non_empty[header_idx + 1 :], start=header_idx + 2):
         name = str(_cell(r, "name") or "").strip()
-        sku = str(_cell(r, "sku") or "").strip().upper()
+        raw_sku_cell = str(_cell(r, "sku") or "").strip()
         barcode = str(_cell(r, "barcode") or "").strip()
-        if not name and not sku and not barcode:
+        if not name and not raw_sku_cell and not barcode:
+            continue
+        if re.fullmatch(r"\(\d+\)", name):
             continue
 
+        sku = raw_sku_cell.upper()
+        if not barcode and re.fullmatch(r"\d{8,14}", raw_sku_cell):
+            barcode = raw_sku_cell
+            sku = ""
+
         active_ingredient = str(_cell(r, "active_ingredient") or "").strip()
-        category = str(_cell(r, "category") or "").strip() or "Thuốc khác"
+        raw_cat = str(_cell(r, "category") or "").strip()
+        category, sku_pfx = infer_category_and_prefix(name, raw_cat)
         product_type = _normalize_product_type_cell(_cell(r, "product_type"))
-        base_unit = str(_cell(r, "base_unit") or "").strip()
-        import_unit = str(_cell(r, "import_unit") or "").strip()
+        raw_base_unit = str(_cell(r, "base_unit") or "").strip()
+        raw_imp_unit = str(_cell(r, "import_unit") or "").strip()
         conv = max(1, int(round(_excel.parse_flexible_number(_cell(r, "conversion_factor"), 1.0))))
         batch_no = str(_cell(r, "batch_no") or "").strip() or f"{auto_batch_tag}-{len(parsed_rows) + 1:03d}"
         expiry_date = _excel.parse_flexible_expiry(_cell(r, "expiry_date"))
         qty_raw = _excel.parse_flexible_number(_cell(r, "qty"), 0.0)
-        qty_imp = int(round(qty_raw)) if qty_raw > 0 else 0
+        qty_imp = round(qty_raw, 4) if qty_raw > 0 else 0.0
         imp_price = max(0.0, _excel.parse_flexible_number(_cell(r, "import_price"), 0.0))
         sale_price = max(0.0, _excel.parse_flexible_number(_cell(r, "sale_price"), 0.0))
         min_stock = max(1, int(round(_excel.parse_flexible_number(_cell(r, "min_stock"), 10.0))))
@@ -4425,25 +4581,32 @@ def parse_opening_stock_file(conn: sqlite3.Connection, data: dict[str, Any]) -> 
         elif name and name.lower() in by_name:
             matched = by_name[name.lower()]
 
-        if not base_unit:
-            base_unit = matched["unit"] if matched else (import_unit or "Hộp")
-        if not import_unit:
-            import_unit = base_unit
+        base_unit = normalize_unit(raw_base_unit, default=(matched["unit"] if matched else (normalize_unit(raw_imp_unit, "Hộp") if raw_imp_unit else "Hộp")))
+        import_unit = normalize_unit(raw_imp_unit, default=base_unit) if raw_imp_unit else base_unit
 
         errors: list[str] = []
         warnings: list[str] = []
         if not name:
             errors.append("Thiếu Tên thuốc")
         if not expiry_date:
-            errors.append("Hạn sử dụng không hợp lệ (cần DD/MM/YYYY hoặc YYYY-MM-DD)")
+            if has_expiry_col:
+                errors.append("Hạn sử dụng không hợp lệ (cần DD/MM/YYYY hoặc YYYY-MM-DD)")
+            else:
+                expiry_date = default_expiry_str
+                warnings.append(f"Không có cột HSD -> mặc định {default_expiry_str}")
         elif expiry_date < today_str:
             warnings.append(f"Lô đã hết hạn ({expiry_date})")
-        if qty_imp <= 0:
-            errors.append("Số lượng tồn phải > 0")
+        if qty_raw < 0:
+            warnings.append(f"Tồn âm ({qty_raw:g}) -> đưa tồn về 0, vẫn cập nhật tên & mã")
+        elif qty_imp == 0:
+            warnings.append("Tồn bằng 0 -> vẫn lưu thông tin sản phẩm")
         if imp_price <= 0:
-            warnings.append("Giá vốn = 0")
+            warnings.append("Giá nhập = 0")
         if sale_price <= 0:
-            errors.append("Chưa có Giá bán lẻ")
+            if has_sale_col:
+                errors.append("Chưa có Giá bán lẻ")
+            else:
+                warnings.append("Chưa có Giá bán lẻ — có thể sửa sau")
         elif imp_price > 0 and sale_price < (imp_price / conv):
             warnings.append("Giá bán lẻ thấp hơn giá vốn/ĐVB")
 
@@ -4451,7 +4614,8 @@ def parse_opening_stock_file(conn: sqlite3.Connection, data: dict[str, Any]) -> 
             warnings.append(f"ĐV bán trên Excel ({base_unit}) khác ĐV hiện tại ({matched['unit']}) — sẽ ưu tiên đơn vị hiện tại của thuốc")
             base_unit = matched["unit"]
 
-        base_qty = qty_imp * conv
+        assigned_sku = matched["sku"] if matched else (sku or next_readable_sku(conn, sku_pfx, used_preview_skus))
+        base_qty = round(qty_imp * conv, 4)
         base_import_price = round(imp_price / conv, 2) if conv > 0 else imp_price
         line_value = round(qty_imp * imp_price, 0)
 
@@ -4459,12 +4623,12 @@ def parse_opening_stock_file(conn: sqlite3.Connection, data: dict[str, Any]) -> 
             "row_num": row_num,
             "medicine_id": int(matched["id"]) if matched else None,
             "matched_existing": bool(matched),
-            "sku": matched["sku"] if matched else sku,
+            "sku": assigned_sku,
             "barcode": matched["barcode"] if matched and matched["barcode"] else barcode,
             "name": matched["name"] if matched else name,
             "active_ingredient": active_ingredient or (matched["active_ingredient"] if matched else ""),
-            "category": category if str(_cell(r, "category") or "").strip() else (matched["category"] if matched else "Thuốc khác"),
-            "product_type": product_type if str(_cell(r, "product_type") or "").strip() else (matched["product_type"] if matched else "otc"),
+            "category": category if raw_cat else (matched["category"] if matched else category),
+            "product_type": product_type if str(_cell(r, "product_type") or "").strip() else (matched["product_type"] if matched else ("tpcn" if sku_pfx == "TP" else "otc")),
             "base_unit": base_unit,
             "import_unit": import_unit,
             "conversion_factor": conv,
@@ -4569,19 +4733,17 @@ def commit_opening_stock(conn: sqlite3.Connection, data: dict[str, Any], staff_n
                 raise ValueError(f"Dòng {idx} ({name}): Hạn sử dụng '{expiry_date}' không hợp lệ.")
 
             conv = max(1, int(it.get("conversion_factor") or 1))
-            import_qty = int(it.get("import_qty") or 0)
-            if import_qty <= 0:
-                raise ValueError(f"Dòng {idx} ({name}): Số lượng tồn phải > 0.")
+            import_qty = round(max(0.0, float(it.get("import_qty") or 0)), 4)
             imp_unit_price = max(0.0, float(it.get("import_unit_price") or 0))
             sale_price = max(0.0, float(it.get("sale_price") or 0))
-            base_qty = import_qty * conv
+            base_qty = round(import_qty * conv, 4)
             base_import_price = round(imp_unit_price / conv, 2)
             line_sub = round(import_qty * imp_unit_price, 0)
             total_value += line_sub
 
-            base_unit = str(it.get("base_unit") or "Hộp").strip() or "Hộp"
-            import_unit = str(it.get("import_unit") or base_unit).strip() or base_unit
-            category = str(it.get("category") or "Thuốc khác").strip() or "Thuốc khác"
+            base_unit = normalize_unit(it.get("base_unit"), default="Hộp")
+            import_unit = normalize_unit(it.get("import_unit"), default=base_unit) if it.get("import_unit") else base_unit
+            category, sku_pfx = infer_category_and_prefix(name, str(it.get("category") or "").strip())
             ptype = _normalize_product_type_cell(it.get("product_type"))
             is_rx = 1 if ptype == "rx" else 0
             min_stock = max(1, int(it.get("min_stock") or 10))
@@ -4598,17 +4760,13 @@ def commit_opening_stock(conn: sqlite3.Connection, data: dict[str, Any], staff_n
                 med = conn.execute("SELECT * FROM medicines WHERE barcode = ?", (req_barcode,)).fetchone()
             if not med and req_sku:
                 med = conn.execute("SELECT * FROM medicines WHERE LOWER(sku) = LOWER(?)", (req_sku,)).fetchone()
-            if not med:
+            if not med and not req_barcode:
                 med = conn.execute("SELECT * FROM medicines WHERE LOWER(TRIM(name)) = LOWER(?)", (name,)).fetchone()
 
             if not med:
                 sku = req_sku
                 if not sku or conn.execute("SELECT 1 FROM medicines WHERE LOWER(sku) = LOWER(?)", (sku,)).fetchone():
-                    next_seq = conn.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM medicines").fetchone()[0]
-                    sku = f"THU{next_seq:03d}"
-                    while conn.execute("SELECT 1 FROM medicines WHERE sku = ?", (sku,)).fetchone():
-                        next_seq += 1
-                        sku = f"THU{next_seq:03d}"
+                    sku = next_readable_sku(conn, sku_pfx)
                 if req_barcode and conn.execute("SELECT 1 FROM medicines WHERE barcode = ?", (req_barcode,)).fetchone():
                     req_barcode = ""
                 m_cur = conn.execute(
@@ -4677,3 +4835,129 @@ def commit_opening_stock(conn: sqlite3.Connection, data: dict[str, Any], staff_n
         "matched_medicines": len(matched_medicines_used),
         "batches_count": batches_count,
     }
+
+
+def update_medicine_opening_stock(
+    conn: sqlite3.Connection,
+    med_id: int,
+    data: dict[str, Any],
+    staff_name: str = "Trần Thơm",
+) -> dict[str, Any]:
+    """Update medicine opening stock, import price, sale price, SKU, unit, without polluting cashbook."""
+    med = conn.execute("SELECT * FROM medicines WHERE id = ?", (med_id,)).fetchone()
+    if not med:
+        raise ValueError("Không tìm thấy sản phẩm.")
+
+    name = str(data.get("name") if data.get("name") is not None else med["name"]).strip()
+    if not name:
+        raise ValueError("Tên sản phẩm không được để trống.")
+
+    sku = str(data.get("sku") if data.get("sku") is not None else med["sku"]).strip().upper()
+    if not sku:
+        raise ValueError("Mã hàng (SKU) không được để trống.")
+    if conn.execute("SELECT 1 FROM medicines WHERE LOWER(sku) = LOWER(?) AND id != ?", (sku, med_id)).fetchone():
+        raise ValueError(f"Mã hàng '{sku}' đã thuộc sản phẩm khác.")
+
+    barcode = str(data.get("barcode") if data.get("barcode") is not None else (med["barcode"] or "")).strip()
+    if barcode and conn.execute("SELECT 1 FROM medicines WHERE barcode = ? AND id != ?", (barcode, med_id)).fetchone():
+        raise ValueError(f"Mã vạch '{barcode}' đã thuộc sản phẩm khác.")
+
+    unit = normalize_unit(data.get("unit") if data.get("unit") is not None else med["unit"], default=med["unit"])
+    category = str(data.get("category") if data.get("category") is not None else med["category"]).strip() or med["category"]
+    min_stock = max(0, int(round(float(data.get("min_stock") if data.get("min_stock") is not None else med["min_stock"]))))
+
+    raw_imp = data.get("import_price") if data.get("import_price") is not None else data.get("default_import_price")
+    import_price = float(raw_imp) if raw_imp is not None else float(med["default_import_price"] or 0)
+    if import_price < 0:
+        raise ValueError("Giá nhập không được âm.")
+
+    raw_sale = data.get("sale_price") if data.get("sale_price") is not None else data.get("default_sale_price")
+    sale_price = float(raw_sale) if raw_sale is not None else float(med["default_sale_price"] or 0)
+    if sale_price < 0:
+        raise ValueError("Giá bán không được âm.")
+
+    raw_qty = data.get("opening_qty") if data.get("opening_qty") is not None else data.get("valid_stock")
+    if raw_qty is not None:
+        opening_qty = round(float(raw_qty), 4)
+        if opening_qty < 0:
+            raise ValueError("Số lượng tồn không được âm.")
+    else:
+        today_str = _today().strftime("%Y-%m-%d")
+        cur_row = conn.execute(
+            "SELECT COALESCE(SUM(CASE WHEN expiry_date >= ? THEN quantity_remaining ELSE 0 END), 0) AS s FROM batches WHERE medicine_id = ?",
+            (today_str, med_id),
+        ).fetchone()
+        opening_qty = round(float(cur_row["s"] or 0), 4)
+
+    today_str = _today().strftime("%Y-%m-%d")
+    exp_input = str(data.get("expiry_date") or "").strip()
+    if exp_input:
+        parsed_exp = _excel.parse_flexible_expiry(exp_input) or exp_input
+        try:
+            datetime.strptime(parsed_exp, "%Y-%m-%d")
+        except ValueError:
+            raise ValueError("Hạn sử dụng không đúng định dạng YYYY-MM-DD hoặc DD/MM/YYYY.")
+    else:
+        parsed_exp = ""
+
+    batch_no_input = str(data.get("batch_no") or "").strip()
+    now_str = _now_str()
+
+    try:
+        conn.execute("BEGIN")
+        conn.execute("INSERT OR IGNORE INTO medicine_categories (name, created_at) VALUES (?, ?)", (category, now_str))
+        conn.execute(
+            """UPDATE medicines
+               SET sku = ?, barcode = ?, name = ?, unit = ?, category = ?, min_stock = ?,
+                   default_import_price = ?, default_sale_price = ?
+               WHERE id = ?""",
+            (sku, barcode or med["barcode"], name, unit, category, min_stock, import_price, sale_price, med_id),
+        )
+
+        # Find latest valid batch (or latest batch overall) to represent adjusted opening stock
+        target_batch = conn.execute(
+            """SELECT * FROM batches
+               WHERE medicine_id = ? AND expiry_date >= ?
+               ORDER BY expiry_date DESC, id DESC LIMIT 1""",
+            (med_id, today_str),
+        ).fetchone()
+
+        if target_batch:
+            use_exp = parsed_exp or target_batch["expiry_date"]
+            use_batch_no = batch_no_input or target_batch["batch_no"]
+            conn.execute(
+                """UPDATE batches
+                   SET batch_no = ?, expiry_date = ?, quantity_remaining = ?,
+                       quantity_initial = CASE WHEN batch_no LIKE 'TDK%' THEN ? ELSE MAX(quantity_initial, ?) END,
+                       import_price = ?, sale_price = ?
+                   WHERE id = ?""",
+                (use_batch_no, use_exp, opening_qty, opening_qty, opening_qty, import_price, sale_price, target_batch["id"]),
+            )
+            # Zero out other batches so total valid_stock matches the new opening_qty cleanly
+            conn.execute(
+                "UPDATE batches SET quantity_remaining = 0 WHERE medicine_id = ? AND id != ?",
+                (med_id, target_batch["id"]),
+            )
+        else:
+            default_exp = parsed_exp or (_today() + timedelta(days=365)).strftime("%Y-%m-%d")
+            use_batch_no = batch_no_input or f"TDK-{sku}"
+            conn.execute(
+                "UPDATE batches SET quantity_remaining = 0 WHERE medicine_id = ?",
+                (med_id,),
+            )
+            conn.execute(
+                """INSERT INTO batches (
+                    medicine_id, batch_no, expiry_date, quantity_initial, quantity_remaining,
+                    import_price, sale_price, import_order_id, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)""",
+                (med_id, use_batch_no, default_exp, opening_qty, opening_qty, import_price, sale_price, now_str),
+            )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+    items = [m for m in list_medicines_with_stock(conn, sku) if m["id"] == med_id]
+    if not items:
+        items = [m for m in list_medicines_with_stock(conn, "") if m["id"] == med_id]
+    return items[0]

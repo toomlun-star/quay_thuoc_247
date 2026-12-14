@@ -325,9 +325,10 @@ def parse_flexible_number(val: Any, default: float = 0.0) -> float:
     if val is None or val == "":
         return default
     if isinstance(val, (int, float)) and not isinstance(val, bool):
-        return float(val)
+        fval = float(val)
+        return default if (fval != fval or fval in (float("inf"), float("-inf"))) else fval
     s = str(val).strip()
-    if not s:
+    if not s or s.upper() in ("NAN", "INF", "-INF", "NONE", "NULL", "#DIV/0!", "#N/A", "#VALUE!", "#REF!", "#NAME?"):
         return default
     s = re.sub(r"[^\d,.\-]", "", s)
     if not s:

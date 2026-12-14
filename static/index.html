@@ -421,18 +421,29 @@
               <div class="card-header">
                 <h3>💊 Danh mục thuốc &amp; Tồn kho khả dụng</h3>
                 <div class="row-gap wrap">
-                  <input type="text" id="inv-search" class="input input-sm" placeholder="Tìm thuốc / mã vạch / hoạt chất..." oninput="renderInventoryTables()" />
+                  <select id="inv-stock-filter" class="input input-sm" onchange="renderInventoryTables()">
+                    <option value="all">Tất cả sản phẩm</option>
+                    <option value="in_stock">Còn tồn (&gt; 0)</option>
+                    <option value="zero_cost">Thiếu giá nhập (= 0đ)</option>
+                    <option value="zero_sale">Chưa có giá bán (= 0đ)</option>
+                    <option value="out">Tồn = 0 / Hết hàng</option>
+                  </select>
+                  <input type="text" id="inv-search" class="input input-sm" placeholder="Tìm thuốc / mã hàng / mã vạch..." oninput="renderInventoryTables()" />
                   <button class="btn btn-secondary btn-sm" onclick="openBarcodeModal()">🏷️ In tem mã vạch</button>
                   <button class="btn btn-secondary btn-sm" id="btn-inv-add-med" onclick="openModal('modal-medicine')">+ Thêm thuốc mới</button>
                   <button class="btn btn-amber btn-sm" id="btn-inv-go-opening" onclick="setInvSubTab('opening-stock')">📊 Đẩy Excel Tồn đầu kỳ</button>
                   <button class="btn btn-primary btn-sm" id="btn-inv-go-import" onclick="setInvSubTab('create-import')">+ Nhập kho</button>
                 </div>
               </div>
+              <div class="row-between muted" style="padding:0 14px 8px;font-size:12px;">
+                <span id="inv-count-label">Đang tải danh mục...</span>
+                <button type="button" class="btn btn-ghost btn-xs" id="btn-inv-show-all" onclick="toggleInvShowAll()" hidden>Xem tất cả</button>
+              </div>
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Mã SKU / Mã vạch</th>
+                      <th>Mã hàng / Mã vạch</th>
                       <th>Tên thuốc / Hoạt chất</th>
                       <th>Nhóm</th>
                       <th>Loại</th>
@@ -442,7 +453,7 @@
                       <th class="num">Giá bán</th>
                       <th>HSD gần nhất</th>
                       <th>Trạng thái</th>
-                      <th>Tem</th>
+                      <th>Thao tác</th>
                     </tr>
                   </thead>
                   <tbody id="inv-medicines-body"></tbody>
@@ -2031,7 +2042,7 @@
                   </div>
                   <div>
                     <label class="field-label">Đặt mã PIN mới (trống = giữ nguyên)</label>
-                    <input type="password" id="perm-new-pin" class="input" placeholder="Nhập PIN mới (≥ 4 số)" autocomplete="new-password" />
+                    <input type="password" id="perm-new-pin" class="input" minlength="8" pattern="[0-9]{8,}" inputmode="numeric" placeholder="Nhập PIN mới (tối thiểu 8 chữ số)" autocomplete="new-password" />
                   </div>
                   <div>
                     <label class="field-label">Chiết khấu POS tối đa (%)</label>
@@ -2275,7 +2286,7 @@
             </div>
             <div>
               <label class="field-label">Mã PIN đăng nhập *</label>
-              <input type="password" id="stf-pin" class="input" value="0000" required minlength="4" placeholder="Tối thiểu 4 số" />
+              <input type="password" id="stf-pin" class="input" required minlength="8" pattern="[0-9]{8,}" inputmode="numeric" placeholder="Tối thiểu 8 chữ số" autocomplete="new-password" />
             </div>
           </div>
           <div class="form-grid-3">
@@ -2349,6 +2360,74 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" onclick="closeModal('modal-customer')">Hủy</button>
           <button type="submit" class="btn btn-primary">Lưu khách hàng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT OPENING STOCK & IMPORT PRICE -->
+  <div class="modal-backdrop" id="modal-edit-opening-stock" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3>✏️ Sửa Tồn đầu &amp; Giá nhập</h3>
+        <button class="modal-close" onclick="closeModal('modal-edit-opening-stock')">✕</button>
+      </div>
+      <form onsubmit="submitEditOpeningStock(event)">
+        <input type="hidden" id="edit-os-id" />
+        <div class="stack-gap">
+          <div>
+            <label class="field-label">Tên sản phẩm / Thuốc *</label>
+            <input type="text" id="edit-os-name" class="input" required />
+          </div>
+          <div class="form-grid-3">
+            <div>
+              <label class="field-label">Mã hàng (SKU) *</label>
+              <input type="text" id="edit-os-sku" class="input" required />
+            </div>
+            <div>
+              <label class="field-label">Mã vạch</label>
+              <input type="text" id="edit-os-barcode" class="input" />
+            </div>
+            <div>
+              <label class="field-label">Đơn vị tính *</label>
+              <input type="text" id="edit-os-unit" class="input" required />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">Nhóm hàng</label>
+              <input type="text" id="edit-os-category" class="input" placeholder="VD: Thuốc khác, Vitamin & TPCN..." />
+            </div>
+            <div>
+              <label class="field-label">Định mức tối thiểu</label>
+              <input type="number" id="edit-os-min-stock" class="input num" min="0" step="1" />
+            </div>
+          </div>
+          <div class="form-grid-3">
+            <div>
+              <label class="field-label">Tồn đầu / Tồn hiện tại *</label>
+              <input type="number" id="edit-os-qty" class="input num" min="0" step="0.01" required />
+            </div>
+            <div>
+              <label class="field-label">Giá nhập (VNĐ) *</label>
+              <input type="text" id="edit-os-import-price" class="input num" inputmode="numeric" oninput="formatMoneyInput(this)" required />
+            </div>
+            <div>
+              <label class="field-label">Giá bán lẻ (VNĐ)</label>
+              <input type="text" id="edit-os-sale-price" class="input num" inputmode="numeric" oninput="formatMoneyInput(this)" />
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Hạn sử dụng lô chính (tuỳ chọn)</label>
+            <input type="date" id="edit-os-expiry" class="input" />
+          </div>
+          <div class="muted" style="font-size:12px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+            💡 Sửa tồn đầu và giá nhập tại đây sẽ cập nhật trực tiếp vào kho &amp; giá vốn mà không sinh phiếu chi tiền mặt hay làm lệch Sổ quỹ.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-edit-opening-stock')">Hủy</button>
+          <button type="submit" class="btn btn-primary">💾 Lưu Tồn đầu &amp; Giá nhập</button>
         </div>
       </form>
     </div>
@@ -2624,7 +2703,7 @@
           </div>
           <div>
             <label class="field-label">Mã PIN *</label>
-            <input type="password" id="auth-pin" class="input" required placeholder="Nhập mã PIN..." autocomplete="current-password" />
+            <input type="password" id="auth-pin" class="input" required inputmode="numeric" placeholder="Nhập mã PIN (tối thiểu 8 số)..." autocomplete="current-password" />
           </div>
         </div>
         <div class="auth-keypad">
@@ -2648,7 +2727,7 @@
         </div>
       </form>
       <div class="muted" id="auth-demo-hint" style="margin-top:10px;font-size:11.5px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:7px 10px;">
-        💡 PIN mặc định ban đầu: <strong>Chủ</strong> (<code>thom</code> / PIN <code>1234</code>) · <strong>Nhân viên</strong> (<code>phuong</code> / PIN <code>0000</code>). Chủ nhà thuốc <strong>Trần Thơm</strong> có thể thêm nhân viên, đổi PIN &amp; phân quyền trong mục <strong>⚙️ Phân quyền</strong>.
+        🔒 Đăng nhập bằng mã PIN bảo mật (từ 8 chữ số trở lên, thiết lập khi khởi tạo hệ thống). Chủ nhà thuốc <strong>Trần Thơm</strong> có thể thêm nhân viên, đổi PIN &amp; phân quyền trong mục <strong>⚙️ Phân quyền</strong>.
       </div>
     </div>
   </div>
@@ -2674,8 +2753,8 @@
       <form onsubmit="submitChangeOwnPin(event)" style="border-top:1px solid var(--border);padding-top:10px;">
         <div class="field-label" style="margin-bottom:6px;">🔑 Đổi mã PIN cá nhân</div>
         <div class="form-grid-2">
-          <input type="password" id="own-old-pin" class="input input-sm" placeholder="PIN hiện tại" required />
-          <input type="password" id="own-new-pin" class="input input-sm" placeholder="PIN mới (≥ 4 số)" required minlength="4" />
+          <input type="password" id="own-old-pin" class="input input-sm" inputmode="numeric" placeholder="PIN hiện tại" required />
+          <input type="password" id="own-new-pin" class="input input-sm" inputmode="numeric" pattern="[0-9]{8,}" placeholder="PIN mới (tối thiểu 8 chữ số)" required minlength="8" />
         </div>
         <div style="text-align:right;margin-top:8px;">
           <button type="submit" class="btn btn-secondary btn-xs">Lưu mã PIN mới</button>

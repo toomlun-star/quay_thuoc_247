@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import sqlite3
 import unicodedata
 from datetime import datetime, timedelta
@@ -63,6 +64,22 @@ ROLE_PERMISSION_PRESETS: dict[str, dict[str, Any]] = {
 def hash_pin(pin: str) -> str:
     raw = str(pin or "").strip()
     return hashlib.sha256(f"ntnb_salt::{raw}".encode("utf-8")).hexdigest()
+
+
+def _require_initial_pin(env_var: str) -> str:
+    val = str(os.environ.get(env_var) or "").strip()
+    if not re.fullmatch(r"\d{8,}", val):
+        raise ValueError(
+            f"Thiếu hoặc không hợp lệ biến môi trường {env_var}: cần ít nhất 8 chữ số (0-9) khi khởi tạo database lần đầu."
+        )
+    return val
+
+
+def _fallback_pin_from_env(env_var: str) -> str:
+    val = str(os.environ.get(env_var) or "").strip()
+    if re.fullmatch(r"\d{8,}", val):
+        return val
+    return "".join(str(secrets.randbelow(10)) for _ in range(12))
 
 
 def slugify_username(name: str, fallback_idx: int = 1) -> str:
@@ -584,14 +601,16 @@ def _ensure_columns(conn: sqlite3.Connection) -> None:
 
     staff_count = conn.execute("SELECT COUNT(*) FROM staff").fetchone()[0]
     if staff_count == 0:
+        owner_pin = _require_initial_pin("OWNER_INITIAL_PIN")
+        staff_pin = _require_initial_pin("STAFF_INITIAL_PIN")
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         conn.executemany(
             """INSERT INTO staff (
                 name, username, pin_hash, role, role_group, permissions_json, phone, commission_pct, is_active, created_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)""",
             [
-                ("Trần Thơm", "thom", hash_pin("1234"), "Chủ nhà thuốc", "owner", json.dumps(ROLE_PERMISSION_PRESETS["owner"]), "0386637069", 1.0, now_str),
-                ("Thu Phương", "phuong", hash_pin("0000"), "Dược sĩ bán hàng", "staff", json.dumps(ROLE_PERMISSION_PRESETS["staff"]), "0912000222", 1.5, now_str),
+                ("Trần Thơm", "thom", hash_pin(owner_pin), "Chủ nhà thuốc", "owner", json.dumps(ROLE_PERMISSION_PRESETS["owner"]), "0386637069", 1.0, now_str),
+                ("Thu Phương", "phuong", hash_pin(staff_pin), "Dược sĩ bán hàng", "staff", json.dumps(ROLE_PERMISSION_PRESETS["staff"]), "0912000222", 1.5, now_str),
             ],
         )
     else:
@@ -609,16 +628,16 @@ def _ensure_columns(conn: sqlite3.Connection) -> None:
                 if not has_owner and ("chủ" in role_low or "quản lý" in role_low or "lan" in name_low or r["id"] == 1):
                     rg = "owner"
                     has_owner = True
-                    default_pin = "1234"
+                    fallback_env = "OWNER_INITIAL_PIN"
                 elif "quản lý" in role_low or "kho" in role_low:
                     rg = "manager"
-                    default_pin = "1111"
+                    fallback_env = "STAFF_INITIAL_PIN"
                 else:
                     rg = "staff"
-                    default_pin = "0000"
+                    fallback_env = "STAFF_INITIAL_PIN"
                 updates["role_group"] = rg
                 if not (r["pin_hash"] or "").strip():
-                    updates["pin_hash"] = hash_pin(default_pin)
+                    updates["pin_hash"] = hash_pin(_fallback_pin_from_env(fallback_env))
             if not (r["username"] or "").strip():
                 base_u = slugify_username(r["name"], r["id"])
                 cand = base_u
@@ -666,12 +685,14 @@ def _ensure_columns(conn: sqlite3.Connection) -> None:
         ).fetchone()
         if not phuong_exists and (hoa_row or minh_row):
             target_id = (hoa_row or minh_row)["id"]
+            existing_hash = conn.execute("SELECT pin_hash FROM staff WHERE id = ?", (target_id,)).fetchone()["pin_hash"]
+            migrated_hash = (existing_hash or "").strip() or hash_pin(_fallback_pin_from_env("STAFF_INITIAL_PIN"))
             conn.execute(
                 """UPDATE staff
                    SET name = 'Thu Phương', username = 'phuong', role = 'Dược sĩ bán hàng',
                        role_group = 'staff', pin_hash = ?, permissions_json = ?
                    WHERE id = ?""",
-                (hash_pin("0000"), json.dumps(ROLE_PERMISSION_PRESETS["staff"]), target_id),
+                (migrated_hash, json.dumps(ROLE_PERMISSION_PRESETS["staff"]), target_id),
             )
             if minh_row and minh_row["id"] != target_id:
                 conn.execute("DELETE FROM staff WHERE id = ?", (minh_row["id"],))

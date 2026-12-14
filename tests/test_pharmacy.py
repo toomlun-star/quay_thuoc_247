@@ -19,8 +19,14 @@ import db
 import services
 
 
+TEST_OWNER_PIN = "88112233"
+TEST_STAFF_PIN = "99445566"
+
+
 class PharmacySystemTests(unittest.TestCase):
     def setUp(self) -> None:
+        os.environ["OWNER_INITIAL_PIN"] = TEST_OWNER_PIN
+        os.environ["STAFF_INITIAL_PIN"] = TEST_STAFF_PIN
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.tmp_dir.name, "test_pharmacy.db")
         self.server = app.create_server(host="127.0.0.1", port=0, db_path=self.db_path)
@@ -31,7 +37,7 @@ class PharmacySystemTests(unittest.TestCase):
         _, login_res = self._req(
             "/api/auth/login",
             method="POST",
-            body={"username": "thom", "pin": "1234"},
+            body={"username": "thom", "pin": TEST_OWNER_PIN},
             token="",
         )
         self.auth_token = login_res["token"]
@@ -456,7 +462,7 @@ class PharmacySystemTests(unittest.TestCase):
         status, new_stf = self._req(
             "/api/staff",
             method="POST",
-            body={"name": "Dược sĩ Thảo", "role": "Dược sĩ ca tối", "commission_pct": 2.0},
+            body={"name": "Dược sĩ Thảo", "role": "Dược sĩ ca tối", "commission_pct": 2.0, "pin": "11223344"},
         )
         self.assertEqual(status, 201)
         self.assertEqual(new_stf["name"], "Dược sĩ Thảo")
@@ -1071,16 +1077,16 @@ class PharmacySystemTests(unittest.TestCase):
         s_bad_pin, _ = self._req(
             "/api/auth/login",
             method="POST",
-            body={"username": "phuong", "pin": "9999"},
+            body={"username": "phuong", "pin": "99999999"},
             token="",
         )
         self.assertEqual(s_bad_pin, 401)
 
-        # 2. Staff login (phuong / 0000) -> restricted RBAC & redacted cost/profit
+        # 2. Staff login (phuong) -> restricted RBAC & redacted cost/profit
         s_stf, stf_login = self._req(
             "/api/auth/login",
             method="POST",
-            body={"username": "phuong", "pin": "0000"},
+            body={"username": "phuong", "pin": TEST_STAFF_PIN},
             token="",
         )
         self.assertEqual(s_stf, 200)
@@ -1148,12 +1154,12 @@ class PharmacySystemTests(unittest.TestCase):
         s_bal_forb, _ = self._req(f"/api/stocktakes/{st_draft['id']}/balance", method="POST", token=stf_tok)
         self.assertEqual(s_bal_forb, 403)
 
-        # 3. Owner updates Staff permissions (grant cancel_order, reset PIN to 5678, set max_discount_pct=15)
+        # 3. Owner updates Staff permissions (grant cancel_order, reset PIN to 55667788, set max_discount_pct=15)
         s_upd, upd_stf = self._req(
             f"/api/staff/{stf_id}",
             method="PUT",
             body={
-                "new_pin": "5678",
+                "new_pin": "55667788",
                 "permissions": {
                     **stf_login["user"]["permissions"],
                     "cancel_order": True,
@@ -1168,7 +1174,7 @@ class PharmacySystemTests(unittest.TestCase):
         s_relogin, relogin_res = self._req(
             "/api/auth/login",
             method="POST",
-            body={"username": "phuong", "pin": "5678"},
+            body={"username": "phuong", "pin": "55667788"},
             token="",
         )
         self.assertEqual(s_relogin, 200)
@@ -1255,13 +1261,13 @@ class PharmacySystemTests(unittest.TestCase):
         self.assertIn("Đơn giá/giờ", csv_bytes.decode("utf-8-sig"))
 
         # Non-finance staff cannot access payroll
-        _, stf_login = self._req("/api/auth/login", method="POST", body={"username": "phuong", "pin": "0000"}, token="")
+        _, stf_login = self._req("/api/auth/login", method="POST", body={"username": "phuong", "pin": TEST_STAFF_PIN}, token="")
         s_forb, _ = self._req(f"/api/payroll?month={nov_month}", token=stf_login["token"])
         self.assertEqual(s_forb, 403)
 
     def test_29_staff_attendance_and_payroll_sync(self):
         nov_month = "2026-11"
-        _, stf_login = self._req("/api/auth/login", method="POST", body={"username": "phuong", "pin": "0000"}, token="")
+        _, stf_login = self._req("/api/auth/login", method="POST", body={"username": "phuong", "pin": TEST_STAFF_PIN}, token="")
         stf_token = stf_login["token"]
 
         # Staff without view_finance gets 403 on attendance board & bulk, 200 on self checkin
@@ -1314,7 +1320,7 @@ class PharmacySystemTests(unittest.TestCase):
 
     def test_30_overtime_quick_entry_and_multiplier(self):
         nov_month = "2026-11"
-        _, stf_login = self._req("/api/auth/login", method="POST", body={"username": "phuong", "pin": "0000"}, token="")
+        _, stf_login = self._req("/api/auth/login", method="POST", body={"username": "phuong", "pin": TEST_STAFF_PIN}, token="")
         stf_token = stf_login["token"]
 
         _, att = self._req(f"/api/attendance?month={nov_month}")
@@ -1401,7 +1407,7 @@ class PharmacySystemTests(unittest.TestCase):
         self.assertEqual(cfg0["hotline"], "0386 637 069")
 
         # Regular staff can read settings (for receipt printing) but cannot update (403)
-        _, stf_login = self._req("/api/auth/login", method="POST", body={"username": "phuong", "pin": "0000"}, token="")
+        _, stf_login = self._req("/api/auth/login", method="POST", body={"username": "phuong", "pin": TEST_STAFF_PIN}, token="")
         stf_tok = stf_login["token"]
         s_r, _ = self._req("/api/store-settings", token=stf_tok)
         self.assertEqual(s_r, 200)
@@ -1436,7 +1442,7 @@ class PharmacySystemTests(unittest.TestCase):
         import excel_io
 
         # Non-import staff forbidden (403)
-        _, stf_login = self._req("/api/auth/login", method="POST", body={"username": "phuong", "pin": "0000"}, token="")
+        _, stf_login = self._req("/api/auth/login", method="POST", body={"username": "phuong", "pin": TEST_STAFF_PIN}, token="")
         stf_tok = stf_login["token"]
         s_f1, _ = self._req("/api/imports/opening-stock/template", token=stf_tok)
         self.assertEqual(s_f1, 403)
@@ -1531,6 +1537,173 @@ class PharmacySystemTests(unittest.TestCase):
         _, fin_after = self._req("/api/finance")
         self.assertEqual(len(fin_after["entries"]), cb_count_before)
         self.assertEqual(len(fin_after["supplier_debts"]), debt_count_before)
+
+    def test_33_env_initial_pin_and_eight_digit_pin_no_lockout(self) -> None:
+        # 1. Fresh DB requires OWNER_INITIAL_PIN & STAFF_INITIAL_PIN (>= 8 digits)
+        old_owner = os.environ.get("OWNER_INITIAL_PIN")
+        old_staff = os.environ.get("STAFF_INITIAL_PIN")
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                fresh_db = os.path.join(td, "fresh_no_env.db")
+                os.environ.pop("OWNER_INITIAL_PIN", None)
+                os.environ.pop("STAFF_INITIAL_PIN", None)
+                with self.assertRaises(ValueError):
+                    db.init_db(db_path=fresh_db, seed=True)
+
+                fresh_short = os.path.join(td, "fresh_short_pin.db")
+                os.environ["OWNER_INITIAL_PIN"] = "1234"
+                os.environ["STAFF_INITIAL_PIN"] = "0000"
+                with self.assertRaises(ValueError):
+                    db.init_db(db_path=fresh_short, seed=True)
+        finally:
+            if old_owner is not None:
+                os.environ["OWNER_INITIAL_PIN"] = old_owner
+            if old_staff is not None:
+                os.environ["STAFF_INITIAL_PIN"] = old_staff
+
+        # 2. Old 4-digit defaults ("1234" / "0000") must be rejected
+        for u, legacy_pin in (("thom", "1234"), ("phuong", "0000")):
+            s_legacy, _ = self._req("/api/auth/login", method="POST", body={"username": u, "pin": legacy_pin}, token="")
+            self.assertEqual(s_legacy, 401)
+
+        # 3. Minimum 8 numeric digits enforced on staff create, staff update, and own PIN change
+        s_short_stf, _ = self._req(
+            "/api/staff",
+            method="POST",
+            body={"name": "Nhân viên Test", "username": "nvtest", "pin": "1234567"},
+        )
+        self.assertEqual(s_short_stf, 400)
+        s_alpha_stf, _ = self._req(
+            "/api/staff",
+            method="POST",
+            body={"name": "Nhân viên Test", "username": "nvtest", "pin": "1234abcd"},
+        )
+        self.assertEqual(s_alpha_stf, 400)
+
+        s_ok_stf, new_stf = self._req(
+            "/api/staff",
+            method="POST",
+            body={"name": "Nhân viên Test 8", "username": "nvtest8", "pin": "1234567890"},
+        )
+        self.assertEqual(s_ok_stf, 201)
+
+        s_short_own, _ = self._req(
+            "/api/auth/change-pin",
+            method="POST",
+            body={"old_pin": TEST_OWNER_PIN, "new_pin": "7654321"},
+        )
+        self.assertEqual(s_short_own, 400)
+
+        # 4. Unlimited wrong PIN retries NEVER trigger a 15-min lockout (always 401, then 200 on right PIN)
+        for _ in range(7):
+            s_bad, _ = self._req(
+                "/api/auth/login",
+                method="POST",
+                body={"username": "nvtest8", "pin": "00000000"},
+                token="",
+            )
+            self.assertEqual(s_bad, 401)
+
+        s_good, good_res = self._req(
+            "/api/auth/login",
+            method="POST",
+            body={"username": "nvtest8", "pin": "1234567890"},
+            token="",
+        )
+        self.assertEqual(s_good, 200)
+        self.assertEqual(good_res["user"]["username"], "nvtest8")
+
+        # Self PIN change with >= 8 digits succeeds
+        s_chg, _ = self._req(
+            "/api/auth/change-pin",
+            method="POST",
+            body={"old_pin": "1234567890", "new_pin": "98765432"},
+            token=good_res["token"],
+        )
+        self.assertEqual(s_chg, 200)
+        s_relog, _ = self._req(
+            "/api/auth/login",
+            method="POST",
+            body={"username": "nvtest8", "pin": "98765432"},
+            token="",
+        )
+        self.assertEqual(s_relog, 200)
+
+    def test_34_kiotviet_opening_stock_and_edit_opening_stock(self) -> None:
+        import base64
+        import excel_io
+
+        wb_bytes = excel_io.build_xlsx_workbook([(
+            "Tong_Hop_Ton_Kho",
+            [
+                ["", "TỔNG HỢP TỒN KHO", "", "", "", "", ""],
+                ["", "Kho: Tất cả", "", "", "", "", ""],
+                ["STT", "Tên hàng hóa", "Mã hàng hóa", "Đơn vị tính", "Tồn ", "Cuối kỳ - Giá trị", "Giá Nhập"],
+                [1, "(1)", "(2)", "(3)", "(10)", "(11)", ""],
+                [2, "Bơm tiểu đường BD", "0382903267255", "Cái", 10, 26000, 2600],
+                [3, "Metasone viên", "8902399005296", "Vi", -3, 0, 1500],
+                [4, "Osalte m viên", "3558280364093", "Lo", 0.25, 0, "#DIV/0!"],
+            ],
+            None,
+        )])
+        b64 = base64.b64encode(wb_bytes).decode("ascii")
+        s_p, parsed = self._req(
+            "/api/imports/opening-stock/parse",
+            method="POST",
+            body={"filename": "tong_hop_ton_kho.xlsx", "content_base64": b64},
+        )
+        self.assertEqual(s_p, 200)
+        self.assertEqual(parsed["summary"]["total_rows"], 3)
+        self.assertEqual(parsed["summary"]["error_rows"], 0)
+        r_bom, r_met, r_osa = parsed["rows"]
+        self.assertEqual(r_met["base_qty"], 0.0)
+        self.assertEqual(r_met["import_unit_price"], 1500.0)
+        self.assertEqual(r_osa["base_qty"], 0.25)
+        self.assertEqual(r_osa["base_unit"], "Lọ")
+        self.assertEqual(r_osa["import_unit_price"], 0.0)
+
+        s_c, _ = self._req(
+            "/api/imports/opening-stock/commit",
+            method="POST",
+            body={"mode": "add", "items": parsed["rows"]},
+        )
+        self.assertEqual(s_c, 201)
+
+        _, meds = self._req("/api/medicines?q=Metasone")
+        met = next(m for m in meds if "Metasone" in m["name"])
+        self.assertEqual(met["valid_stock"], 0.0)
+        self.assertEqual(met["default_import_price"], 1500.0)
+
+        # Edit opening stock & import price -> non-import staff forbidden (403)
+        _, stf_login = self._req("/api/auth/login", method="POST", body={"username": "phuong", "pin": TEST_STAFF_PIN}, token="")
+        s_f, _ = self._req(
+            f"/api/medicines/{met['id']}/opening-stock",
+            method="PUT",
+            body={"opening_qty": 12.5, "import_price": 2200},
+            token=stf_login["token"],
+        )
+        self.assertEqual(s_f, 403)
+
+        # Owner updates opening_qty, import_price, sale_price, sku
+        _, fin_before = self._req("/api/finance")
+        s_edit, edited = self._req(
+            f"/api/medicines/{met['id']}/opening-stock",
+            method="PUT",
+            body={
+                "sku": "TH-EDIT-01",
+                "opening_qty": 12.5,
+                "import_price": 2200,
+                "sale_price": 4000,
+            },
+        )
+        self.assertEqual(s_edit, 200)
+        self.assertEqual(edited["sku"], "TH-EDIT-01")
+        self.assertEqual(edited["valid_stock"], 12.5)
+        self.assertEqual(edited["default_import_price"], 2200.0)
+        self.assertEqual(edited["default_sale_price"], 4000.0)
+
+        _, fin_after = self._req("/api/finance")
+        self.assertEqual(len(fin_after["entries"]), len(fin_before["entries"]))
 
 
 if __name__ == "__main__":

@@ -433,7 +433,10 @@ class PharmacyRequestHandler(BaseHTTPRequestHandler):
             try:
                 user = self._require_user(conn)
                 body = self._read_json_body()
-                if m := re.fullmatch(r"/api/crm/rules/(\d+)", path):
+                if m := re.fullmatch(r"/api/medicines/(\d+)/opening-stock", path):
+                    self._require_perm(user, "manage_import", "Tài khoản của bạn không có quyền sửa tồn đầu và giá nhập.")
+                    self._send_json(services.update_medicine_opening_stock(conn, int(m.group(1)), body, staff_name=user["name"]))
+                elif m := re.fullmatch(r"/api/crm/rules/(\d+)", path):
                     self._send_json(services.update_crm_rule(conn, int(m.group(1)), body))
                 elif m := re.fullmatch(r"/api/suppliers/(\d+)", path):
                     self._require_perm(user, "manage_import", "Tài khoản của bạn không có quyền sửa thông tin nhà cung cấp.")

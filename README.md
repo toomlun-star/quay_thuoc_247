@@ -9,6 +9,11 @@ Phần mềm web chạy trực tiếp trên máy tính Windows (thuần Python 3
 - Đóng gói chỉ phần code để nâng cấp ra máy quầy (không ghi đè `pharmacy.db`): chạy **`Dong_Goi_Cap_Nhat_Code.bat`**.
 - Xem hướng dẫn chi tiết từng bước trong file **`HUONG_DAN_CAI_DAT_O_QUAY.txt`**.
 
-## Tài khoản mặc định
-- **Chủ nhà thuốc:** Trần Thơm (`thom` / PIN `1234`)
-- **Nhân viên bán hàng:** Thu Phương (`phuong` / PIN `0000`)
+## Tài khoản & Biến môi trường khởi tạo
+Khi khởi tạo database lần đầu (`staff` trống), hệ thống đọc mã PIN ban đầu (ít nhất **8 chữ số**) từ 2 biến môi trường:
+- `OWNER_INITIAL_PIN` — PIN ban đầu cho tài khoản **Chủ nhà thuốc** (`thom`)
+- `STAFF_INITIAL_PIN` — PIN ban đầu cho tài khoản **Nhân viên bán hàng** (`phuong`)
+- `DB_PATH` — Đường dẫn file SQLite (ví dụ `/data/pharmacy.db` khi deploy kèm Volume trên Railway)
+- `TZ` — Múi giờ hệ thống (ví dụ `ICT-7`)
+
+> Sau khi đăng nhập lần đầu, chủ nhà thuốc **Trần Thơm** có thể tự đổi PIN hoặc phân quyền nhân viên ngay trong mục **⚙️ Phân quyền**.
