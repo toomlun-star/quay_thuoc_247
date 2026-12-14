@@ -211,12 +211,11 @@
                          placeholder="Tìm kiếm thuốc theo tên, hoạt chất, mã vạch (F3)..."
                          oninput="onPosSearchInput()" onfocus="onPosSearchInput()" onkeydown="onPosSearchKeyDown(event)" />
                   <span class="pos-scan-hint" title="Quét mã vạch và nhấn Enter">⛶</span>
-                  <div id="pos-search-dropdown" class="pos-dropdown" hidden></div>
                 </div>
 
                 <div class="pos-toolbar-actions">
                   <button type="button" class="pos-tool-link" id="pos-consult-btn" onclick="togglePosConsultMode()" title="Bật/tắt ô nhập liều dùng tư vấn (F7)">
-                    💊 Tư vấn bán hàng (F7)
+                    💊 Tư vấn (F7)
                   </button>
                   <label class="pos-switch-wrap" title="Mỗi lần thêm tạo 1 dòng riêng">
                     <input type="checkbox" id="pos-split-line" />
@@ -228,6 +227,7 @@
                   </button>
                   <button type="button" class="btn btn-ghost btn-xs" onclick="clearCart()" title="Xóa trắng đơn hiện tại">Làm mới</button>
                 </div>
+                <div id="pos-search-dropdown" class="pos-dropdown pos-search-dropdown" hidden></div>
               </div>
 
               <div id="pos-quick-catalog" hidden style="margin-bottom:12px;padding:12px;background:#f8fafc;border:1px solid var(--border);border-radius:10px;">

@@ -329,14 +329,17 @@ tr:hover td { background: #f8fafc; }
 /* POS Layout (Clean Minimalist Pharmacy Counter) */
 .pos-layout {
   display: grid;
-  grid-template-columns: 1fr 375px;
+  grid-template-columns: minmax(0, 1fr) 345px;
   gap: 14px;
   align-items: stretch;
+}
+.pos-left-col {
+  min-width: 0;
 }
 .pos-main-card {
   display: flex;
   flex-direction: column;
-  min-height: 580px;
+  min-height: 600px;
   padding: 14px 16px;
   margin-bottom: 0;
 }
@@ -346,19 +349,20 @@ tr:hover td { background: #f8fafc; }
   justify-content: space-between;
   padding: 14px 16px;
   margin-bottom: 0;
-  min-height: 580px;
+  min-height: 600px;
 }
 .pos-top-toolbar {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 12px;
   flex-wrap: wrap;
 }
 .pos-search-wrap {
   position: relative;
-  flex: 1;
-  min-width: 260px;
+  flex: 1 1 320px;
+  min-width: 240px;
   display: flex;
   align-items: center;
   border: 1.5px solid #cbd5e1;
@@ -478,28 +482,68 @@ tr:hover td { background: #f8fafc; }
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   box-shadow: 0 14px 32px rgba(15, 23, 42, 0.15);
-  max-height: 360px;
+  max-height: 440px;
   overflow-y: auto;
-  z-index: 45;
+  z-index: 60;
+}
+.pos-search-dropdown {
+  left: 0;
+  right: 0;
+  width: 100%;
+  min-width: min(680px, calc(100vw - 48px));
 }
 .pos-drop-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 14px;
+  padding: 10px 16px;
   border-bottom: 1px solid #f1f5f9;
   cursor: pointer;
 }
 .pos-drop-item:last-child { border-bottom: none; }
 .pos-drop-item:hover { background: #eff6ff; }
 .pos-drop-item.disabled { opacity: 0.52; cursor: not-allowed; }
+.pos-drop-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
 .pos-drop-thumb {
   width: 38px; height: 38px; border-radius: 8px; background: #f1f5f9;
   display: grid; place-items: center; font-size: 18px; flex-shrink: 0; color: #64748b;
 }
-.pos-drop-title { font-weight: 700; font-size: 13.5px; color: #2563eb; }
+.pos-drop-info {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.pos-drop-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: #1e3a8a;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.pos-drop-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 3px;
+}
+.pos-drop-right {
+  text-align: right;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding-left: 12px;
+}
 .pos-drop-price { font-weight: 700; font-size: 14px; color: #2563eb; }
+.pos-drop-stock { font-size: 11.5px; color: #64748b; margin-top: 3px; }
 
 .pos-order-body {
   flex: 1;

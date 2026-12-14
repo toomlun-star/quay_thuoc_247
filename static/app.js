@@ -850,19 +850,21 @@ function onPosSearchInput() {
       const disabled = m.valid_stock <= 0;
       return `
         <div class="pos-drop-item ${disabled ? "disabled" : ""}" onclick="${disabled ? "" : `pickPosDropdownMed(${m.id})`}">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <div class="pos-drop-left">
             <div class="pos-drop-thumb">💊</div>
-            <div style="min-width:0;">
+            <div class="pos-drop-info">
               <div class="pos-drop-title">${esc(m.name)}</div>
-              <div class="muted" style="font-size:12px;">
-                ${esc(m.sku)} · ${esc(m.barcode || "")} · ĐVT: <strong>${esc(m.unit)}</strong>${(m.is_rx || (m.product_type && m.product_type !== "otc")) ? ` · ${renderProductTypeBadge(m, true)}` : ""}
+              <div class="pos-drop-meta">
+                <span><code>${esc(m.sku)}</code>${m.barcode ? ` · ${esc(m.barcode)}` : ""}</span>
+                <span>ĐVT: <strong>${esc(m.unit)}</strong></span>
+                ${(m.is_rx || (m.product_type && m.product_type !== "otc")) ? renderProductTypeBadge(m, true) : ""}
               </div>
             </div>
           </div>
-          <div style="text-align:right;white-space:nowrap;flex-shrink:0;">
+          <div class="pos-drop-right">
             <div class="pos-drop-price">${fmtDots(m.default_sale_price)}</div>
-            <div class="muted" style="font-size:11.5px;">
-              Tồn thực tế: <strong>${m.total_stock ?? m.valid_stock}</strong> &nbsp;|&nbsp; Có thể bán: <strong>${m.valid_stock}</strong>
+            <div class="pos-drop-stock">
+              Tồn thực tế: <strong>${fmtQty(m.total_stock ?? m.valid_stock)}</strong> &nbsp;|&nbsp; Có thể bán: <strong>${fmtQty(m.valid_stock)}</strong>
             </div>
           </div>
         </div>
