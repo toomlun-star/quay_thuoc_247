@@ -49,6 +49,41 @@
     });
   }
 
+  // First start on this browser: there is no server environment to read the initial PINs from, and the
+  // site is public, so the owner types them here. They are only used to create the two accounts.
+  function askInitialPins() {
+    return new Promise((resolve) => {
+      step("Lần đầu dùng ThơmCare trên máy này: đặt mã PIN cho 2 tài khoản.");
+      const box = document.createElement("form");
+      box.style.cssText = "display:flex;flex-direction:column;gap:10px;width:min(360px,100%);text-align:left;margin-top:8px";
+      const field = (id, label) =>
+        '<label style="display:flex;flex-direction:column;gap:4px;font-weight:600">' + label +
+        '<input id="' + id + '" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{8,}" required ' +
+        'style="font:inherit;padding:10px 12px;border:1px solid #b9c6c2;border-radius:8px" placeholder="Tối thiểu 8 chữ số"></label>';
+      box.innerHTML =
+        field("init-owner-pin", "PIN Chủ nhà thuốc (tài khoản thom)") +
+        field("init-owner-pin2", "Nhập lại PIN Chủ nhà thuốc") +
+        field("init-staff-pin", "PIN Dược sĩ bán hàng (tài khoản phuong)") +
+        field("init-staff-pin2", "Nhập lại PIN Dược sĩ bán hàng") +
+        '<div id="init-pin-error" role="alert" style="color:#b42318;min-height:1.5em"></div>' +
+        '<button type="submit" style="font:inherit;font-weight:700;padding:12px;border:0;border-radius:8px;background:#0f766e;color:#fff">Bắt đầu dùng</button>';
+      overlay.appendChild(box);
+      const val = (id) => box.querySelector("#" + id).value.trim();
+      box.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const owner = val("init-owner-pin"), staff = val("init-staff-pin");
+        const err = box.querySelector("#init-pin-error");
+        if (!/^[0-9]{8,}$/.test(owner) || !/^[0-9]{8,}$/.test(staff)) return (err.textContent = "Mỗi PIN cần ít nhất 8 chữ số (0–9).");
+        if (owner !== val("init-owner-pin2")) return (err.textContent = "Hai lần nhập PIN Chủ nhà thuốc không khớp.");
+        if (staff !== val("init-staff-pin2")) return (err.textContent = "Hai lần nhập PIN Dược sĩ không khớp.");
+        if (owner === staff) return (err.textContent = "Hai tài khoản nên dùng PIN khác nhau.");
+        box.remove();
+        resolve({ owner, staff });
+      });
+      box.querySelector("input").focus();
+    });
+  }
+
   function syncfs(populate) {
     return new Promise((res, rej) => pyodide.FS.syncfs(populate, (err) => (err ? rej(err) : res())));
   }
@@ -80,9 +115,15 @@ import os, sys
 os.environ["DB_PATH"] = "/data/pharmacy.db"
 sys.path.insert(0, "/app")
 import browser_bridge
-browser_bridge.startup()
 `);
     bridge = pyodide.pyimport("browser_bridge");
+    if (bridge.needs_initial_pins()) {
+      const pins = await askInitialPins();
+      step("Đang tạo dữ liệu lần đầu…");
+      bridge.startup(pins.owner, pins.staff);
+    } else {
+      bridge.startup();
+    }
     await save();
     setInterval(() => {
       try {

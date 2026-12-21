@@ -74,5 +74,41 @@ class BrowserBridgeTest(unittest.TestCase):
         self.assertEqual(status, 405)
 
 
+class BrowserFirstStartTest(unittest.TestCase):
+    """A browser has no OWNER_INITIAL_PIN / STAFF_INITIAL_PIN: the page passes the PINs the owner typed."""
+
+    def setUp(self) -> None:
+        self.saved_env = {k: os.environ.pop(k, None) for k in ("OWNER_INITIAL_PIN", "STAFF_INITIAL_PIN")}
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.old_path = db.DB_PATH
+        db.DB_PATH = os.path.join(self.tmp_dir.name, "fresh.db")
+
+    def tearDown(self) -> None:
+        db.DB_PATH = self.old_path
+        self.tmp_dir.cleanup()
+        for k, v in self.saved_env.items():
+            if v is not None:
+                os.environ[k] = v
+
+    def test_fresh_browser_needs_pins_and_starts_with_typed_pins(self) -> None:
+        self.assertTrue(browser_bridge.needs_initial_pins())
+        with self.assertRaises(ValueError):
+            browser_bridge.startup()
+        browser_bridge.startup("12345678", "87654321")
+        self.assertFalse(browser_bridge.needs_initial_pins())
+        self.assertNotIn("OWNER_INITIAL_PIN", os.environ)
+        self.assertNotIn("STAFF_INITIAL_PIN", os.environ)
+        for user, pin in (("thom", "12345678"), ("phuong", "87654321")):
+            status, _, _ = browser_bridge.handle("POST", "/api/auth/login", json.dumps({"Content-Type": "application/json"}),
+                                                 json.dumps({"username": user, "pin": pin}))
+            self.assertEqual(status, 200, user)
+        # A later start (data already saved in this browser) needs no PINs.
+        browser_bridge.startup()
+
+    def test_short_pin_is_refused(self) -> None:
+        with self.assertRaises(ValueError):
+            browser_bridge.startup("1234", "87654321")
+
+
 if __name__ == "__main__":
     unittest.main()
