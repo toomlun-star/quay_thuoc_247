@@ -80,9 +80,47 @@ def handle(method: str, path: str, headers_json: str, body: Any) -> tuple[int, s
     return h.status, json.dumps(out, ensure_ascii=False), h.wfile.getvalue()
 
 
-def startup() -> None:
-    """Create the database on first use (with the sample data) and run the CRM scan, like create_server."""
-    db.init_db(seed=True)
+def needs_initial_pins() -> bool:
+    """True when this browser has no staff accounts yet, so the first start must create them.
+
+    The counter server reads OWNER_INITIAL_PIN / STAFF_INITIAL_PIN from its environment. A browser has
+    no environment, and the Pages site is public, so the page asks the person for both PINs instead.
+    """
+    import os
+    import sqlite3
+
+    path = db.DB_PATH
+    if not os.path.exists(path):
+        return True
+    conn = sqlite3.connect(path)
+    try:
+        return conn.execute("SELECT COUNT(*) FROM staff").fetchone()[0] == 0
+    except sqlite3.Error:
+        return True
+    finally:
+        conn.close()
+
+
+def startup(owner_pin: str = "", staff_pin: str = "") -> None:
+    """Create the database on first use (with the sample data) and run the CRM scan, like create_server.
+
+    On a browser's first start the page passes the PINs typed by the person; they are put in the
+    environment only while the database is created, then removed again.
+    """
+    import os
+
+    given = {"OWNER_INITIAL_PIN": str(owner_pin or "").strip(), "STAFF_INITIAL_PIN": str(staff_pin or "").strip()}
+    given = {k: v for k, v in given.items() if v}
+    old = {k: os.environ.get(k) for k in given}
+    os.environ.update(given)
+    try:
+        db.init_db(seed=True)
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
     run_crm()
 
 
