@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="tc-bg" x1="8" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14b8a6" />
+      <stop offset="55%" stop-color="#0d9488" />
+      <stop offset="100%" stop-color="#0f766e" />
+    </linearGradient>
+    <linearGradient id="tc-cross" x1="18" y1="16" x2="46" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f0fdfa" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#tc-bg)" />
+  <rect x="3" y="3" width="58" height="58" rx="15" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2" />
+  <path d="M27 16C27 14.3431 28.3431 13 30 13H34C35.6569 13 37 14.3431 37 16V27H48C49.6569 27 51 28.3431 51 30V34C51 35.6569 49.6569 37 48 37H37V48C37 49.6569 35.6569 51 34 51H30C28.3431 51 27 49.6569 27 48V37H16C14.3431 37 13 35.6569 13 34V30C13 28.3431 14.3431 27 16 27H27V16Z" fill="url(#tc-cross)" />
+  <path d="M32 39.2C32 39.2 38.5 34.9 38.5 30.3C38.5 28.1 36.8 26.5 34.7 26.5C33.4 26.5 32.5 27.2 32 28.1C31.5 27.2 30.6 26.5 29.3 26.5C27.2 26.5 25.5 28.1 25.5 30.3C25.5 34.9 32 39.2 32 39.2Z" fill="#0d9488" />
+  <circle cx="49" cy="15" r="3.5" fill="#ccfbf1" fill-opacity="0.85" />
+</svg>
