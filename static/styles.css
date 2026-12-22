@@ -1173,14 +1173,103 @@ tr:hover td { background: #f8fafc; }
 .invoice-paper.paper-k80 {
   max-width: 340px;
   margin: 0 auto;
-  padding: 14px 10px;
-  font-size: 13.5px;
+  padding: 14px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #000;
 }
-.invoice-paper.paper-k80 th,
-.invoice-paper.paper-k80 td {
-  padding: 6px 4px;
+.invoice-paper.paper-k80 .inv-head {
+  border-bottom: none;
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+}
+.invoice-paper.paper-k80 .inv-head h2 {
+  font-size: 17px;
+  font-weight: 800;
+  color: #000;
+}
+.invoice-paper.paper-k80 .inv-meta-line {
+  font-size: 13.5px;
+  color: #000;
+}
+.invoice-paper.paper-k80 .inv-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #000;
+  margin-top: 6px;
+}
+.inv-code-line {
+  font-size: 14px;
+  font-weight: 700;
+  color: #000;
+  margin-top: 2px;
+}
+.k80-info-list {
+  margin-bottom: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #000;
+}
+.k80-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 10px;
+  border: 1.5px solid #000;
+}
+.invoice-paper.paper-k80 .k80-items-table th {
+  background: #fff;
+  color: #000;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-align: center;
+  padding: 5px 6px;
+  border: 1.2px solid #000;
+  white-space: nowrap;
+}
+.invoice-paper.paper-k80 .k80-items-table td {
+  color: #000;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 5px 6px;
+  border: 1px solid #000;
   white-space: normal;
-  font-size: 13px;
+}
+.k80-summary {
+  margin-top: 6px;
+  color: #000;
+}
+.k80-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.55;
+  color: #000;
+}
+.k80-summary-row.k80-grand {
+  font-size: 16.5px;
+  font-weight: 800;
+  margin: 3px 0;
+}
+.k80-qr-block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+.k80-qr-block img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  border: 1px solid #000;
+  flex-shrink: 0;
+}
+.k80-dash-sep {
+  border-top: 2px dashed #000;
+  margin: 12px 0 8px;
 }
 .inv-head {
   text-align: center;

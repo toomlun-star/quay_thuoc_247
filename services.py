@@ -1830,9 +1830,11 @@ def get_sale_order_detail(conn: sqlite3.Connection, order_id: int) -> dict[str, 
                COALESCE(si.conversion_factor, 1) AS conversion_factor,
                COALESCE(si.conversion_divisor, 1) AS conversion_divisor,
                COALESCE(si.sale_qty, si.quantity) AS sale_qty,
-               m.sku, m.is_rx
+               m.sku, m.is_rx,
+               b.expiry_date AS batch_expiry_date
         FROM sale_items si
         JOIN medicines m ON m.id = si.medicine_id
+        LEFT JOIN batches b ON b.id = si.batch_id
         WHERE si.sale_order_id = ?
         """,
         (order_id,),

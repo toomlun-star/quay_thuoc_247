@@ -1693,11 +1693,34 @@ async function viewSaleInvoice(orderId) {
   }
 }
 
+function _fmtDateVN(isoStr) {
+  if (!isoStr) return "";
+  const s = String(isoStr).trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
+}
+
+function _getPreferredPaperSize() {
+  try {
+    const saved = localStorage.getItem("thomcare_inv_paper_size");
+    return saved === "a4" || saved === "k80" ? saved : "k80";
+  } catch (e) {
+    return "k80";
+  }
+}
+
 function onInvoicePaperSizeChange() {
-  const mode = document.getElementById("inv-paper-size")?.value || "a4";
+  const sel = document.getElementById("inv-paper-size");
+  const mode = sel?.value || _getPreferredPaperSize();
+  try {
+    localStorage.setItem("thomcare_inv_paper_size", mode);
+  } catch (e) {}
   const area = document.getElementById("invoice-print-area");
   if (!area) return;
   area.classList.toggle("paper-k80", mode === "k80");
+  if (state.currentPrintOrder) {
+    _paintInvoiceHtml(state.currentPrintOrder, mode);
+  }
 }
 
 let _printBusy = false;
@@ -1727,7 +1750,7 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
   const mode = opts.mode || "a4";
   const pageRule =
     mode === "k80"
-      ? "@page { size: 80mm auto; margin: 2mm 3mm; }"
+      ? "@page { margin: 2mm 3mm; }"
       : mode === "barcode"
       ? "@page { size: auto; margin: 6mm; }"
       : "@page { size: auto; margin: 8mm; }";
@@ -1738,22 +1761,27 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
     html, body {
       margin: 0;
       padding: 0;
+      height: auto !important;
+      min-height: 0 !important;
+      overflow: visible !important;
       background: #fff;
-      color: #000;
+      color: #000 !important;
       font-family: "Segoe UI", Arial, Helvetica, sans-serif;
     }
     .invoice-paper {
       width: 100%;
-      color: #000;
+      color: #000 !important;
       font-size: 12.5pt;
       line-height: 1.5;
     }
     .invoice-paper.paper-k80 {
-      width: 72mm;
+      width: 68mm;
       max-width: 100%;
       margin: 0 auto;
-      font-size: 11pt;
-      line-height: 1.42;
+      font-size: 11.5pt;
+      font-weight: 600;
+      line-height: 1.45;
+      color: #000 !important;
     }
     .inv-head {
       text-align: center;
@@ -1761,27 +1789,104 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       padding-bottom: 8pt;
       margin-bottom: 10pt;
     }
+    .paper-k80 .inv-head {
+      border-bottom: none;
+      padding-bottom: 2pt;
+      margin-bottom: 6pt;
+    }
     .inv-head h2 {
       margin: 0 0 3pt;
       font-size: 19pt;
       font-weight: 800;
-      color: #000;
+      color: #000 !important;
       line-height: 1.25;
     }
-    .paper-k80 .inv-head h2 { font-size: 14.5pt; }
+    .paper-k80 .inv-head h2 { font-size: 13.5pt; }
     .inv-meta-line {
       font-size: 11.5pt;
       line-height: 1.45;
-      color: #111;
+      color: #000 !important;
     }
-    .paper-k80 .inv-meta-line { font-size: 10pt; }
+    .paper-k80 .inv-meta-line { font-size: 10.5pt; font-weight: 600; }
     .inv-title {
       margin-top: 6pt;
       font-size: 15pt;
       font-weight: 800;
-      color: #000;
+      color: #000 !important;
     }
-    .paper-k80 .inv-title { font-size: 12pt; }
+    .paper-k80 .inv-title { font-size: 13pt; margin-top: 5pt; }
+    .inv-code-line {
+      font-size: 11.5pt;
+      font-weight: 700;
+      color: #000 !important;
+      margin-top: 2pt;
+    }
+    .k80-info-list {
+      margin-bottom: 7pt;
+      font-size: 11pt;
+      font-weight: 600;
+      line-height: 1.45;
+      color: #000 !important;
+    }
+    .k80-items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 4pt 0 7pt;
+      border: 1.1pt solid #000;
+    }
+    .paper-k80 .k80-items-table th {
+      background: #fff !important;
+      color: #000 !important;
+      font-size: 11pt;
+      font-weight: 800;
+      text-align: center;
+      padding: 4pt 4pt;
+      border: 1pt solid #000;
+    }
+    .paper-k80 .k80-items-table td {
+      color: #000 !important;
+      font-size: 11pt;
+      font-weight: 600;
+      padding: 4pt 4pt;
+      border: 0.9pt solid #000;
+      white-space: normal;
+    }
+    .k80-summary { margin-top: 4pt; color: #000 !important; }
+    .k80-summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6pt;
+      font-size: 11pt;
+      font-weight: 600;
+      line-height: 1.5;
+      color: #000 !important;
+    }
+    .k80-summary-row.k80-grand {
+      font-size: 13.5pt;
+      font-weight: 800;
+      margin: 2pt 0;
+    }
+    .k80-qr-block {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6pt;
+      margin-top: 8pt;
+      font-size: 10pt;
+      font-weight: 600;
+    }
+    .k80-qr-block img {
+      width: 24mm;
+      height: 24mm;
+      object-fit: contain;
+      border: 0.75pt solid #000;
+      flex-shrink: 0;
+    }
+    .k80-dash-sep {
+      border-top: 1.2pt dashed #000;
+      margin: 8pt 0 5pt;
+    }
     .inv-info-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1789,11 +1894,6 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       margin-bottom: 10pt;
       font-size: 12pt;
       line-height: 1.5;
-    }
-    .paper-k80 .inv-info-grid {
-      grid-template-columns: 1fr;
-      gap: 2pt;
-      font-size: 10.5pt;
     }
     .inv-info-grid > div { min-width: 0; word-break: break-word; }
     table {
@@ -1822,8 +1922,6 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       word-break: break-word;
       color: #000;
     }
-    .paper-k80 th { font-size: 10pt; padding: 4pt 2.5pt; }
-    .paper-k80 td { font-size: 10.5pt; padding: 4.5pt 2.5pt; }
     th.num, td.num {
       text-align: right;
       white-space: nowrap;
@@ -1833,42 +1931,41 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
     .inv-med-name {
       font-size: 13pt;
       font-weight: 700;
-      color: #000;
+      color: #000 !important;
       line-height: 1.35;
     }
-    .paper-k80 .inv-med-name { font-size: 11.5pt; }
+    .paper-k80 .inv-med-name { font-size: 11pt; font-weight: 700; }
     .inv-med-sub {
       font-size: 11pt;
       line-height: 1.35;
-      color: #111;
+      color: #000 !important;
       margin-top: 2pt;
     }
-    .paper-k80 .inv-med-sub { font-size: 9.8pt; }
+    .paper-k80 .inv-med-sub { font-size: 10pt; font-weight: 600; }
     .inv-totals {
       margin-top: 10pt;
       text-align: right;
       font-size: 12.5pt;
       line-height: 1.65;
-      color: #000;
+      color: #000 !important;
     }
-    .paper-k80 .inv-totals { font-size: 11pt; }
     .inv-grand-total {
       font-size: 16pt;
       font-weight: 800;
-      color: #000;
+      color: #000 !important;
       margin-top: 3pt;
     }
-    .paper-k80 .inv-grand-total { font-size: 13.5pt; }
     .inv-footer {
       text-align: center;
-      margin-top: 12pt;
-      padding-top: 8pt;
+      margin-top: 10pt;
+      padding-top: 6pt;
       border-top: 1pt dashed #000;
       font-size: 11pt;
       line-height: 1.45;
-      color: #111;
+      color: #000 !important;
+      font-weight: 600;
     }
-    .paper-k80 .inv-footer { font-size: 9.8pt; }
+    .paper-k80 .inv-footer { border-top: none; margin-top: 0; padding-top: 0; font-size: 10.5pt; font-weight: 700; }
     .badge {
       display: inline-block;
       padding: 1pt 5pt;
@@ -1903,7 +2000,7 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
     .barcode-sticker .st-svg-wrap { width: 100%; display: flex; justify-content: center; margin: 2pt 0; }
     .barcode-sticker .st-code { font-family: monospace; font-size: 10pt; letter-spacing: 1pt; color: #000; }
     .barcode-sticker .st-meta { font-size: 12pt; font-weight: 800; color: #000; }
-    .barcode-sticker .st-lot { font-size: 9.5pt; color: #111; }
+    .barcode-sticker .st-lot { font-size: 9.5pt; color: #000; font-weight: 600; }
   `;
 
   const doc = iframe.contentWindow.document;
@@ -1914,7 +2011,19 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
   doc.close();
   doc.body.appendChild(clone);
 
+  const imgs = Array.from(doc.images || []);
+  const waitImgs = imgs.map(
+    (im) =>
+      new Promise((resolve) => {
+        if (im.complete) return resolve();
+        im.addEventListener("load", resolve, { once: true });
+        im.addEventListener("error", resolve, { once: true });
+      })
+  );
+  let triggered = false;
   const trigger = () => {
+    if (triggered) return;
+    triggered = true;
     try {
       iframe.contentWindow.focus();
       iframe.contentWindow.print();
@@ -1923,12 +2032,14 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       window.print();
     }
   };
-  requestAnimationFrame(() => setTimeout(trigger, 80));
+  Promise.race([Promise.all(waitImgs), new Promise((r) => setTimeout(r, 1200))]).then(() => {
+    requestAnimationFrame(() => setTimeout(trigger, 80));
+  });
 }
 
 function printInvoiceModal() {
-  const mode = document.getElementById("inv-paper-size")?.value === "k80" ? "k80" : "a4";
-  printAreaInIframe("invoice-print-area", "Hóa đơn bán lẻ - ThơmCare", { mode });
+  const mode = document.getElementById("inv-paper-size")?.value === "a4" ? "a4" : "k80";
+  printAreaInIframe("invoice-print-area", "Phiếu tính tiền - ThơmCare", { mode });
 }
 
 function printImportDetailModal() {
@@ -1939,8 +2050,93 @@ function printBarcodeModal() {
   printAreaInIframe("barcode-print-area", "Tem mã vạch - ThơmCare", { mode: "barcode" });
 }
 
-function renderInvoiceModal(order) {
-  document.getElementById("modal-print-title").textContent = "🧾 Hóa đơn bán lẻ & Hướng dẫn sử dụng thuốc";
+function _paintInvoiceHtml(order, mode) {
+  const cfg = getStoreCfg();
+  const bank = _getBankAccountByMethod(order.payment_method);
+  const qrAmt = Number(order.debt_amount) > 0 && Number(order.paid_amount) === 0 ? Number(order.total_amount) : Number(order.debt_amount) > 0 ? Number(order.debt_amount) : Number(order.total_amount);
+  const area = document.getElementById("invoice-print-area");
+  if (!area) return;
+  area.classList.toggle("paper-k80", mode === "k80");
+
+  if (mode === "k80") {
+    const totalQty = order.items.reduce((acc, it) => acc + Number(it.sale_qty ?? it.quantity ?? 0), 0);
+    const k80Rows = order.items
+      .map((it) => {
+        const expText = it.batch_expiry_date ? ` - ${_fmtDateVN(it.batch_expiry_date)}` : "";
+        const lotText = it.batch_no ? ` - ${it.batch_no}` : "";
+        const unitQty = `${fmtNum(it.sale_qty ?? it.quantity)} ${esc(it.sale_unit || it.unit)}`;
+        return `
+        <tr class="k80-item-name-row">
+          <td colspan="3">
+            <div class="inv-med-name">${esc(it.medicine_name)}${esc(lotText)}${esc(expText)}</div>
+            ${it.dosage_instruction ? `<div class="inv-med-sub">💊 ${esc(it.dosage_instruction)}</div>` : ""}
+          </td>
+        </tr>
+        <tr class="k80-item-val-row">
+          <td>${unitQty}</td>
+          <td class="num">${fmtDots(it.unit_price)}</td>
+          <td class="num"><strong>${fmtDots(it.subtotal)}</strong></td>
+        </tr>`;
+      })
+      .join("");
+
+    const paidShown = Number(order.debt_amount) > 0 ? Number(order.paid_amount) : Number(order.total_amount);
+    const qrUrl = bank ? _buildVietQrUrl(bank, qrAmt, `Thanh toan ${order.code}`) : "";
+    area.innerHTML = `
+      <div class="inv-head">
+        <h2>${esc(cfg.pharmacy_name.toUpperCase())}</h2>
+        ${cfg.address ? `<div class="inv-meta-line">${esc(cfg.address)}</div>` : ""}
+        <div class="inv-meta-line">SĐT: <strong>${esc(cfg.hotline)}</strong></div>
+        <div class="inv-title">PHIẾU TÍNH TIỀN</div>
+        <div class="inv-code-line">Số: ${esc(order.code)} ${order.status === "cancelled" ? `<span class="badge">Đã hủy</span>` : ""}</div>
+      </div>
+      <div class="k80-info-list">
+        <div><strong>Ngày:</strong> ${esc(order.sale_date)}</div>
+        <div><strong>Thu ngân:</strong> ${esc(order.staff_name)}</div>
+        <div><strong>KH:</strong> ${esc(order.customer_name || "Khách lẻ")}${order.customer_phone ? ` · ${esc(order.customer_phone)}` : ""}</div>
+        ${order.prescription_code ? `<div><strong>Mã đơn Rx:</strong> ${esc(order.prescription_code)}</div>` : ""}
+      </div>
+      <table class="k80-items-table">
+        <thead>
+          <tr>
+            <th style="width:28%;">SL</th>
+            <th style="width:36%;">ĐG</th>
+            <th style="width:36%;">TT</th>
+          </tr>
+        </thead>
+        <tbody>${k80Rows}</tbody>
+      </table>
+      <div class="k80-summary">
+        <div class="k80-summary-row"><span><strong>Tổng số lượng:</strong></span><span><strong>${fmtNum(totalQty)}</strong></span></div>
+        <div class="k80-summary-row"><span>Tiền hàng</span><span>${fmtDots(order.subtotal)}</span></div>
+        ${order.discount_amount > 0 ? `<div class="k80-summary-row"><span>Giảm giá / Đổi điểm</span><span>-${fmtDots(order.discount_amount)}</span></div>` : ""}
+        <div class="k80-summary-row k80-grand"><span>Tổng thanh toán</span><span>${fmtDots(order.total_amount)}</span></div>
+        <div class="k80-summary-row"><span>${esc(order.payment_method)}</span><span>${fmtDots(paidShown)}</span></div>
+        ${Number(order.debt_amount) > 0 ? `<div class="k80-summary-row"><span><strong>Còn nợ</strong></span><span><strong>${fmtDots(order.debt_amount)}</strong></span></div>` : ""}
+        ${order.points_earned > 0 ? `<div class="k80-summary-row"><span>Điểm tích lũy</span><span>+${order.points_earned} điểm</span></div>` : ""}
+      </div>
+      ${order.note ? `<div style="margin-top:6px;font-size:12.5px;font-weight:600;color:#000;">📝 ${esc(order.note)}</div>` : ""}
+      ${
+        bank
+          ? `<div class="k80-qr-block">
+               <div style="flex:1;min-width:0;line-height:1.4;color:#000;">
+                 <div><strong>CK ${esc(bank.bankShort)}:</strong> ${esc(bank.accountNo)}</div>
+                 <div>Chủ TK: ${esc(bank.accountName)}</div>
+                 <div class="no-print" style="margin-top:4px;"><button type="button" class="btn btn-primary btn-xs" onclick="openBankQrModal('${esc(bank.key)}', ${Number(qrAmt) || 0}, '${esc("Thanh toan " + order.code)}')">🔍 Phóng to QR</button></div>
+               </div>
+               <img src="${esc(qrUrl)}" alt="QR Chuyển khoản" />
+             </div>`
+          : ""
+      }
+      <div class="k80-dash-sep"></div>
+      <div class="inv-footer">
+        <div>Trân trọng cảm ơn!</div>
+        <div style="font-size:11.5px;margin-top:2px;">${esc(cfg.receipt_footer)} · Zalo: ${esc(cfg.hotline)}</div>
+      </div>
+    `;
+    return;
+  }
+
   const rows = order.items
     .map(
       (it, idx) => `
@@ -1948,7 +2144,7 @@ function renderInvoiceModal(order) {
         <td>${idx + 1}</td>
         <td>
           <div class="inv-med-name">${esc(it.medicine_name)}</div>
-          <div class="inv-med-sub">Lô: ${esc(it.batch_no)}${it.dosage_instruction ? ` · 💊 <em>${esc(it.dosage_instruction)}</em>` : ""}</div>
+          <div class="inv-med-sub">Lô: ${esc(it.batch_no)}${it.batch_expiry_date ? ` · HSD: ${_fmtDateVN(it.batch_expiry_date)}` : ""}${it.dosage_instruction ? ` · 💊 <em>${esc(it.dosage_instruction)}</em>` : ""}</div>
         </td>
         <td class="num">
           <strong>${fmtNum(it.sale_qty ?? it.quantity)} ${esc(it.sale_unit || it.unit)}</strong>
@@ -1967,8 +2163,7 @@ function renderInvoiceModal(order) {
     )
     .join("");
 
-  const cfg = getStoreCfg();
-  document.getElementById("invoice-print-area").innerHTML = `
+  area.innerHTML = `
     <div class="inv-head">
       <h2>${esc(cfg.pharmacy_name.toUpperCase())}</h2>
       ${cfg.address ? `<div class="inv-meta-line">${esc(cfg.address)}</div>` : ""}
@@ -1988,17 +2183,13 @@ function renderInvoiceModal(order) {
       </div>
     </div>
     ${
-      (() => {
-        const bank = _getBankAccountByMethod(order.payment_method);
-        const qrAmt = Number(order.debt_amount) > 0 && Number(order.paid_amount) === 0 ? Number(order.total_amount) : Number(order.debt_amount) > 0 ? Number(order.debt_amount) : Number(order.total_amount);
-        return bank
-          ? `<div style="margin-bottom:12px;padding:9px 12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;font-size:13.5px;line-height:1.5;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-               <span>🏦 <strong>Thông tin chuyển khoản (${esc(bank.typeLabel)}):</strong>
-               ${esc(bank.bankShort)} · STK <strong>${esc(bank.accountNo)}</strong> · Chủ TK: <strong>${esc(bank.accountName)}</strong></span>
-               <button type="button" class="btn btn-primary btn-xs no-print" onclick="openBankQrModal('${esc(bank.key)}', ${Number(qrAmt) || 0}, '${esc("Thanh toan " + order.code)}')">🔍 Hiện mã QR</button>
-             </div>`
-          : "";
-      })()
+      bank
+        ? `<div style="margin-bottom:12px;padding:9px 12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;font-size:13.5px;line-height:1.5;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+             <span>🏦 <strong>Thông tin chuyển khoản (${esc(bank.typeLabel)}):</strong>
+             ${esc(bank.bankShort)} · STK <strong>${esc(bank.accountNo)}</strong> · Chủ TK: <strong>${esc(bank.accountName)}</strong></span>
+             <button type="button" class="btn btn-primary btn-xs no-print" onclick="openBankQrModal('${esc(bank.key)}', ${Number(qrAmt) || 0}, '${esc("Thanh toan " + order.code)}')">🔍 Hiện mã QR</button>
+           </div>`
+        : ""
     }
     <table>
       <thead>
@@ -2024,7 +2215,15 @@ function renderInvoiceModal(order) {
       ${esc(cfg.receipt_footer)} · Zalo tư vấn: <strong>${esc(cfg.hotline)}</strong>
     </div>
   `;
-  onInvoicePaperSizeChange();
+}
+
+function renderInvoiceModal(order) {
+  state.currentPrintOrder = order;
+  document.getElementById("modal-print-title").textContent = "🧾 Phiếu tính tiền & Hướng dẫn sử dụng thuốc";
+  const mode = _getPreferredPaperSize();
+  const sel = document.getElementById("inv-paper-size");
+  if (sel) sel.value = mode;
+  _paintInvoiceHtml(order, mode);
   openModal("modal-invoice");
 }
 
