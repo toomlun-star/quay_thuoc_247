@@ -4409,8 +4409,8 @@ function onNewStaffRoleGroupChange(rg) {
 async function submitNewStaff(e) {
   e.preventDefault();
   const pinVal = (document.getElementById("stf-pin")?.value || "").trim();
-  if (!/^\d{8,}$/.test(pinVal)) {
-    toast("Mã PIN phải gồm ít nhất 8 chữ số (0-9).", "error");
+  if (!/^\d{4,}$/.test(pinVal)) {
+    toast("Mã PIN phải gồm ít nhất 4 chữ số (0-9).", "error");
     return;
   }
   try {
@@ -6248,18 +6248,19 @@ async function openAuthGate(allowCancel = false) {
     grid.innerHTML = accounts
       .map(
         (a) => `
-        <button type="button" class="auth-account-tile" data-auth-user="${esc(a.username)}" onclick="selectAuthAccountTile('${esc(a.username)}', this)">
-          <div style="font-weight:700;font-size:13px;color:#0f172a;">${esc(a.name)}</div>
-          <div class="muted" style="font-size:11px;margin:2px 0;">@${esc(a.username)}</div>
-          <div>${_roleBadgeHtml(a.role_group)}</div>
+        <button type="button" class="auth-account-tile" data-auth-user="${esc(a.username)}" data-auth-name="${esc(a.name)}" onclick="selectAuthAccountTile('${esc(a.username)}', this)">
+          <div style="margin-bottom:4px;">${_roleBadgeHtml(a.role_group)}</div>
+          <div style="font-weight:700;font-size:14px;color:#0f172a;">${esc(a.name)}</div>
         </button>
       `
       )
       .join("");
     const first = accounts[0];
-    if (first && !document.getElementById("auth-username").value) {
-      const tile = grid.querySelector(`[data-auth-user="${CSS.escape(first.username)}"]`);
-      selectAuthAccountTile(first.username, tile);
+    if (first) {
+      const currentUser = document.getElementById("auth-username").value;
+      const target = accounts.find((x) => x.username === currentUser) || first;
+      const tile = grid.querySelector(`[data-auth-user="${CSS.escape(target.username)}"]`);
+      selectAuthAccountTile(target.username, tile);
     }
   } catch (_) {}
   document.getElementById("auth-pin")?.focus();
@@ -6278,6 +6279,9 @@ function selectAuthAccountTile(username, el) {
   document.getElementById("auth-username").value = username;
   document.querySelectorAll("#auth-accounts-grid .auth-account-tile").forEach((b) => b.classList.remove("active"));
   if (el) el.classList.add("active");
+  const pinLbl = document.getElementById("auth-pin-label");
+  const displayName = el?.getAttribute("data-auth-name") || username;
+  if (pinLbl) pinLbl.textContent = `Mã PIN của ${displayName} *`;
   const pinEl = document.getElementById("auth-pin");
   if (pinEl) {
     pinEl.value = "";
@@ -6383,8 +6387,8 @@ async function submitChangeOwnPin(e) {
   e.preventDefault();
   const old_pin = document.getElementById("own-old-pin").value;
   const new_pin = document.getElementById("own-new-pin").value.trim();
-  if (!/^\d{8,}$/.test(new_pin)) {
-    toast("Mã PIN mới phải gồm ít nhất 8 chữ số (0-9).", "error");
+  if (!/^\d{4,}$/.test(new_pin)) {
+    toast("Mã PIN mới phải gồm ít nhất 4 chữ số (0-9).", "error");
     return;
   }
   try {
@@ -6555,8 +6559,8 @@ async function saveStaffPermissions(e) {
     permissions[k] = !!document.getElementById(`perm-chk-${k}`)?.checked;
   }
   const newPin = document.getElementById("perm-new-pin").value.trim();
-  if (newPin && !/^\d{8,}$/.test(newPin)) {
-    toast("Mã PIN mới phải gồm ít nhất 8 chữ số (0-9).", "error");
+  if (newPin && !/^\d{4,}$/.test(newPin)) {
+    toast("Mã PIN mới phải gồm ít nhất 4 chữ số (0-9).", "error");
     return;
   }
   const payload = {
