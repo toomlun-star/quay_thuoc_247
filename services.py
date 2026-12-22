@@ -5336,11 +5336,24 @@ _IMG_BLOCKED_DOMAINS = (
     "pinterest", "youtube.com", "tiktok.com",
 )
 _IMG_STOPWORDS = {
-    "hop", "vi", "vien", "lo", "chai", "tuyp", "goi", "ong", "cai", "chiec", "ml", "mg",
+    "hop", "vi", "vien", "lo", "chai", "tuyp", "tube", "goi", "ong", "cai", "chiec", "ml", "mg",
     "gr", "g", "kg", "std", "mm", "at", "a.t", "dhg", "mkp", "hv", "vn", "hq", "tw3",
     "tw1", "tw2", "nha", "thuoc", "cua", "va", "cho", "khong", "co", "duong", "tre", "em",
     "nguoi", "lon", "loai", "new", "plus", "extra", "gold", "kids", "kid", "baby", "nho",
     "to", "re", "dat", "mau", "xanh", "do", "vang", "trang", "hong", "tim", "den", "nau",
+    "sz", "size", "huong", "vi", "cam", "dau", "bac", "ha", "tao", "chiet", "khau", "dv",
+}
+_IMG_GENERIC_FORM_WORDS = {
+    "kem", "gel", "dau", "siro", "xit", "nho", "dung", "dich", "nuoc", "bot", "thuoc", "bang",
+    "gac", "bong", "khau", "gang", "que", "bom", "kim", "mieng", "cao", "con", "ngam", "dat",
+    "sua", "tra", "bao", "nhiet", "may", "dai", "nep", "tam", "chi", "tui", "bo", "giai", "hoat",
+    "an", "tieu", "mat", "gan", "than", "khop", "da", "phu", "nam", "nu", "em", "be", "ddvs",
+    "keo", "son", "chong", "tri", "rua", "duong", "thao", "duoc", "sat", "khuan", "cam", "ho",
+    "giun", "day", "hong", "xoang", "tai", "mui", "rang", "dan", "uong", "boi", "cap", "thiet",
+    "te", "ve", "sinh", "ca", "nhan", "vai", "giay", "lua", "sot", "mun", "tham", "seo", "ngua",
+    "viem", "chay", "nhuc", "xuong", "tang", "cuong", "khang", "khop", "mat", "tinh", "sui",
+    "tay", "trang", "cream", "ointment", "spray", "drops", "drop", "syrup", "tablet", "capsules",
+    "gloves", "latex", "paste", "oral", "wash", "shampoo", "for", "with", "and",
 }
 
 
@@ -5353,17 +5366,31 @@ def _clean_image_search_query(name: str) -> str:
     return s
 
 
+def _extract_strength_nums(text: str) -> set[str]:
+    return set(re.findall(r"\b(\d+(?:[.,]\d+)?)\s*(?:mg|ml|mcg|ug|iu|g|%)\b", text.lower()))
+
+
 def find_medicine_real_image(name: str, timeout: int = 7) -> str:
     """Lookup a verified Vietnamese pharmacy packaging thumbnail URL for a product name; returns '' if uncertain."""
     raw = str(name or "").strip()
     if not raw or any(k in _excel.strip_vi_accents(raw) for k in ("chiet khau", "phi van chuyen", "tien thue")):
         return ""
     q_clean = _clean_image_search_query(raw)
-    m_tokens = [w for w in re.findall(r"[a-z0-9]+", _excel.strip_vi_accents(q_clean)) if len(w) >= 2 and w not in _IMG_STOPWORDS]
+    clean_ascii = _excel.strip_vi_accents(q_clean)
+    m_tokens = [w for w in re.findall(r"[a-z0-9]+", clean_ascii) if len(w) >= 2 and w not in _IMG_STOPWORDS]
     if not m_tokens:
         return ""
-    brand_tok = m_tokens[0]
+    distinctive = [t for t in m_tokens if t not in _IMG_GENERIC_FORM_WORDS and not t.isdigit()]
+    anchor_toks = distinctive if distinctive else m_tokens
+    primary_tok = anchor_toks[0]
+    if len(primary_tok) <= 2 and len(anchor_toks) > 1 and len(anchor_toks[1]) > len(primary_tok):
+        primary_tok = anchor_toks[1]
+    want_strengths = _extract_strength_nums(clean_ascii)
+    is_suppository = "dat" in m_tokens
+    is_effervescent = "sui" in m_tokens
+
     queries = (
+        f'"{q_clean}" nhathuoclongchau OR pharmacity OR trungtamthuoc OR nhathuocankhang',
         f"{q_clean} nhathuoclongchau OR pharmacity OR trungtamthuoc OR nhathuocankhang",
         f"{q_clean} thuốc",
     )
@@ -5401,20 +5428,40 @@ def find_medicine_real_image(name: str, timeout: int = 7) -> str:
                 continue
             cand_txt = _excel.strip_vi_accents(title + " " + purl)
             cand_words = set(re.findall(r"[a-z0-9]+", cand_txt))
-            if brand_tok not in cand_words and brand_tok not in cand_txt:
+            if primary_tok not in cand_words and (len(primary_tok) < 4 or primary_tok not in cand_txt):
                 continue
+            if distinctive:
+                dist_hits = sum(1 for t in distinctive if (t in cand_words or (len(t) >= 4 and t in cand_txt)))
+                if dist_hits / len(distinctive) < 0.5:
+                    continue
             hits = sum(1 for t in m_tokens if (t in cand_words or (len(t) >= 4 and t in cand_txt)))
             cov = hits / len(m_tokens)
             is_vn_pharm = any(d in low_urls for d in _VN_PHARMACY_IMG_DOMAINS)
             has_pharm_word = any(k in cand_txt for k in ("thuoc", "nha thuoc", "pharmacy", "duoc", "siro", "kem boi", "vien uong", "my pham", "vat tu"))
-            if len(m_tokens) == 1 and not is_vn_pharm:
+            if len(anchor_toks) == 1 and len(primary_tok) <= 3 and not is_vn_pharm:
                 continue
-            if cov < 0.65:
+            if cov < 0.60:
                 continue
             if not is_vn_pharm and not (cov >= 0.85 and has_pharm_word):
                 continue
+
             score = cov + (0.4 if is_vn_pharm else 0.0) + (0.1 if has_pharm_word else 0.0)
-            if score > best_score:
+            cand_strengths = _extract_strength_nums(cand_txt)
+            if want_strengths and cand_strengths:
+                if want_strengths & cand_strengths:
+                    score += 0.35
+                else:
+                    score -= 0.45
+            if is_suppository and ("dat" in cand_words or "hau mon" in cand_txt):
+                score += 0.25
+            elif is_suppository and "sui" in cand_words:
+                score -= 0.4
+            if is_effervescent and "sui" in cand_words:
+                score += 0.25
+            elif is_effervescent and "dat" in cand_words:
+                score -= 0.4
+
+            if score > best_score and score >= 0.85:
                 best_score = score
                 best_url = cand_thumb
         if best_url:

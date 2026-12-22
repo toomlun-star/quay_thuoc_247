@@ -2034,6 +2034,30 @@ class PharmacySystemTests(unittest.TestCase):
         self.assertEqual(s_c, 201)
         self.assertIn("Pha tan 1 viên", created["dosage_guide"])
 
+    def test_41_strict_image_lookup_rejects_wrong_brand_and_strength(self) -> None:
+        from unittest import mock
+        import html as _html
+        import services
+
+        fake_blocks = [
+            {"murl": "https://nhathuoclongchau.com.vn/oracortia.jpg", "turl": "https://ts1.mm.bing.net/th?id=OIP.wrong1", "purl": "https://nhathuoclongchau.com.vn/gel-nhiet-mieng-oracortia", "t": "Gel nhiệt miệng Oracortia 5g"},
+            {"murl": "https://nhathuoclongchau.com.vn/kamizetap.jpg", "turl": "https://ts1.mm.bing.net/th?id=OIP.right1", "purl": "https://nhathuoclongchau.com.vn/gel-nhiet-mieng-kamizetap", "t": "Gel nhiệt miệng Kamizetap 10g"},
+        ]
+        body1 = "".join(f'm="{_html.escape(json.dumps(b))}"' for b in [fake_blocks[0]])
+        body2 = "".join(f'm="{_html.escape(json.dumps(b))}"' for b in fake_blocks)
+
+        class _Resp:
+            def __init__(self, txt: str) -> None:
+                self._b = txt.encode("utf-8")
+            def read(self) -> bytes:
+                return self._b
+
+        with mock.patch("urllib.request.urlopen", side_effect=[_Resp(body1), _Resp(body1), _Resp(body1)]):
+            self.assertEqual(services.find_medicine_real_image("Gel Nhiệt miệng Kamizetap 10G"), "")
+
+        with mock.patch("urllib.request.urlopen", return_value=_Resp(body2)):
+            self.assertEqual(services.find_medicine_real_image("Gel Nhiệt miệng Kamizetap 10G"), "https://ts1.mm.bing.net/th?id=OIP.right1")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
