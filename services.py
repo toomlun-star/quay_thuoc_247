@@ -5397,13 +5397,18 @@ def quick_update_medicine_pos(
     else:
         image_url = str(med["image_url"] or "")
 
+    if "dosage_guide" in data:
+        dosage_guide = str(data.get("dosage_guide") or "").strip()
+    else:
+        dosage_guide = str(med["dosage_guide"] or "")
+
     try:
         conn.execute("BEGIN")
         conn.execute(
             """UPDATE medicines
-               SET default_import_price = ?, default_sale_price = ?, image_url = ?
+               SET default_import_price = ?, default_sale_price = ?, image_url = ?, dosage_guide = ?
                WHERE id = ?""",
-            (import_price, sale_price, image_url, med_id),
+            (import_price, sale_price, image_url, dosage_guide, med_id),
         )
         if allow_cost_edit and raw_imp is not None:
             conn.execute(
