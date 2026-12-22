@@ -494,6 +494,15 @@ class PharmacyRequestHandler(BaseHTTPRequestHandler):
                         raise PermissionError("Tài khoản của bạn không có quyền sửa giá bán mặc định.")
                     updated = services.quick_update_medicine_pos(conn, int(m.group(1)), body, allow_cost_edit=can_cost and can_import)
                     self._send_json(updated if can_cost else services.redact_medicines([updated])[0])
+                elif m := re.fullmatch(r"/api/sales/(\d+)/dosage", path):
+                    can_cost = bool(user.get("permissions", {}).get("view_cost_profit"))
+                    updated_order = services.update_sale_order_dosage(
+                        conn,
+                        int(m.group(1)),
+                        body.get("items") or [],
+                        save_default=bool(body.get("save_default", True)),
+                    )
+                    self._send_json(updated_order if can_cost else services.redact_sale_orders([updated_order])[0])
                 elif m := re.fullmatch(r"/api/crm/rules/(\d+)", path):
                     self._send_json(services.update_crm_rule(conn, int(m.group(1)), body))
                 elif m := re.fullmatch(r"/api/suppliers/(\d+)", path):
