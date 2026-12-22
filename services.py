@@ -1844,6 +1844,45 @@ def get_sale_order_detail(conn: sqlite3.Connection, order_id: int) -> dict[str, 
     return data
 
 
+def update_sale_order_dosage(
+    conn: sqlite3.Connection,
+    order_id: int,
+    items: list[dict[str, Any]],
+    save_default: bool = True,
+) -> dict[str, Any]:
+    """Update dosage_instruction on sale_items of an existing order and optionally save as medicine default."""
+    order = conn.execute("SELECT id FROM sale_orders WHERE id = ?", (order_id,)).fetchone()
+    if not order:
+        raise ValueError("Không tìm thấy hóa đơn bán hàng.")
+    try:
+        conn.execute("BEGIN")
+        for it in items:
+            si_id = it.get("sale_item_id") or it.get("id")
+            if not si_id:
+                continue
+            dosage = str(it.get("dosage_instruction") or "").strip()
+            row = conn.execute(
+                "SELECT id, medicine_id FROM sale_items WHERE id = ? AND sale_order_id = ?",
+                (int(si_id), order_id),
+            ).fetchone()
+            if not row:
+                continue
+            conn.execute(
+                "UPDATE sale_items SET dosage_instruction = ? WHERE id = ?",
+                (dosage, int(si_id)),
+            )
+            if save_default and dosage:
+                conn.execute(
+                    "UPDATE medicines SET dosage_guide = ? WHERE id = ?",
+                    (dosage, int(row["medicine_id"])),
+                )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    return get_sale_order_detail(conn, order_id)
+
+
 def cancel_sale_order(conn: sqlite3.Connection, order_id: int) -> dict[str, Any]:
     try:
         conn.execute("BEGIN")

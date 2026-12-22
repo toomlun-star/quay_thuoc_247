@@ -1978,9 +1978,36 @@ class PharmacySystemTests(unittest.TestCase):
                 self.assertIn("HÓA ĐƠN BÁN LẺ", body)
                 self.assertIn("inv-dosage-line", body)
                 self.assertIn("DOSAGE_PRESETS", body)
+                self.assertIn("saveInvoiceItemDosage", body)
             if path == "/":
                 self.assertIn('option value="k80" selected', body)
                 self.assertIn('id="pos-dosage-datalist"', body)
+
+    def test_39_update_sale_order_dosage_and_medicine_default(self) -> None:
+        _, meds = self._req("/api/medicines")
+        med = meds[0]
+        _, order = self._req(
+            "/api/sales",
+            method="POST",
+            body={
+                "items": [{"medicine_id": med["id"], "quantity": 1, "unit_price": med["default_sale_price"]}],
+                "payment_method": "Tiền mặt",
+            },
+        )
+        si_id = order["items"][0]["id"]
+        s_upd, updated = self._req(
+            f"/api/sales/{order['id']}/dosage",
+            method="PUT",
+            body={
+                "items": [{"sale_item_id": si_id, "dosage_instruction": "Hòa tan 1 viên vào nước, uống cách nhau 4-6 giờ"}],
+                "save_default": True,
+            },
+        )
+        self.assertEqual(s_upd, 200)
+        self.assertEqual(updated["items"][0]["dosage_instruction"], "Hòa tan 1 viên vào nước, uống cách nhau 4-6 giờ")
+        _, meds_after = self._req(f"/api/medicines?q={urllib.parse.quote(med['sku'])}")
+        target = [m for m in meds_after if m["id"] == med["id"]][0]
+        self.assertEqual(target["dosage_guide"], "Hòa tan 1 viên vào nước, uống cách nhau 4-6 giờ")
 
 
 if __name__ == "__main__":

@@ -1261,6 +1261,33 @@ tr:hover td { background: #f8fafc; }
   font-variant-numeric: tabular-nums;
   padding-left: 12px;
 }
+.invoice-paper.paper-k80 td.num,
+.invoice-paper.paper-k80 th.num {
+  white-space: normal;
+  padding-left: 3px;
+}
+.pos-dosage-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 5px 8px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
+  flex-wrap: wrap;
+}
+.inv-dosage-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  padding: 4px 6px;
+  background: #f0fdf4;
+  border: 1px dashed #86efac;
+  border-radius: 5px;
+  flex-wrap: wrap;
+}
 .invoice-paper .inv-med-name {
   font-size: 15px;
   font-weight: 700;

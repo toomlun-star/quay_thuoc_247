@@ -1570,13 +1570,14 @@ function renderCart() {
                           const curDosage = String(it.dosage_instruction || "").trim();
                           const defDosage = String(medObj.dosage_guide || "").trim();
                           const showSaveDosage = !!curDosage && curDosage !== defDosage;
-                          return `<div style="display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap;">
+                          return `<div class="pos-dosage-bar">
+                                    <span style="font-size:11.5px;font-weight:700;color:#065f46;white-space:nowrap;">💊 Liều dùng:</span>
                                     <input type="text" id="pos-dosage-inp-${idx}" list="pos-dosage-datalist" class="input"
-                                           style="flex:1;min-width:165px;padding:4px 8px;font-size:12px;"
-                                           placeholder="💊 Nhập hoặc chọn liều dùng (in lên bill)..." value="${esc(it.dosage_instruction)}"
+                                           style="flex:1;min-width:155px;padding:4px 8px;font-size:12px;background:#fff;"
+                                           placeholder="Nhập hoặc chọn liều dùng (in lên bill)..." value="${esc(it.dosage_instruction)}"
                                            oninput="updateCartDosage(${idx}, this.value)"
                                            onchange="updateCartDosage(${idx}, this.value)" />
-                                    <select class="input" style="width:120px;padding:4px 6px;font-size:11.5px;"
+                                    <select class="input" style="width:118px;padding:4px 6px;font-size:11.5px;background:#fff;"
                                             onchange="pickCartDosagePreset(${idx}, this.value); this.value='';"
                                             title="Chọn nhanh liều dùng phổ biến">
                                       <option value="">⚡ Chọn nhanh</option>
@@ -2081,6 +2082,40 @@ function printBarcodeModal() {
   printAreaInIframe("barcode-print-area", "Tem mã vạch - ThơmCare", { mode: "barcode" });
 }
 
+function toggleInvoiceDosageEditor(saleItemId) {
+  const box = document.getElementById(`inv-dosage-edit-${saleItemId}`);
+  if (!box) return;
+  box.hidden = !box.hidden;
+  if (!box.hidden) {
+    document.getElementById(`inv-dosage-inp-${saleItemId}`)?.focus();
+  }
+}
+
+async function saveInvoiceItemDosage(orderId, saleItemId, overrideVal = null) {
+  const inp = document.getElementById(`inv-dosage-inp-${saleItemId}`);
+  const dosage = String(overrideVal !== null ? overrideVal : inp?.value || "").trim();
+  try {
+    const updatedOrder = await api(`/api/sales/${orderId}/dosage`, {
+      method: "PUT",
+      body: JSON.stringify({
+        items: [{ sale_item_id: saleItemId, dosage_instruction: dosage }],
+        save_default: true,
+      }),
+    });
+    const editedItem = updatedOrder.items.find((x) => x.id === saleItemId);
+    if (editedItem && dosage) {
+      const mIdx = state.medicines.findIndex((m) => m.id === editedItem.medicine_id);
+      if (mIdx >= 0) state.medicines[mIdx].dosage_guide = dosage;
+    }
+    state.currentPrintOrder = updatedOrder;
+    const mode = _getPreferredPaperSize();
+    _paintInvoiceHtml(updatedOrder, mode);
+    toast(dosage ? "Đã lưu liều dùng lên bill & mặc định cho thuốc!" : "Đã xóa liều dùng trên dòng này.");
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
 function _paintInvoiceHtml(order, mode) {
   const cfg = getStoreCfg();
   const bank = _getBankAccountByMethod(order.payment_method);
@@ -2089,16 +2124,35 @@ function _paintInvoiceHtml(order, mode) {
   if (!area) return;
   area.classList.toggle("paper-k80", mode === "k80");
 
+  const showBlankDosage = !!document.getElementById("inv-blank-dosage-line")?.checked;
   const useShortMoney = mode === "k80";
   const rows = order.items
     .map(
-      (it, idx) => `
+      (it, idx) => {
+        const hasDosage = Boolean(String(it.dosage_instruction || "").trim());
+        const dosagePrintHtml = hasDosage
+          ? `<div class="inv-dosage-line">💊 <strong>Liều dùng:</strong> ${esc(it.dosage_instruction)} <button type="button" class="pos-quick-btn no-print" onclick="toggleInvoiceDosageEditor(${it.id})" title="Sửa liều dùng">✏️</button></div>`
+          : showBlankDosage
+          ? `<div class="inv-dosage-line">💊 <strong>Liều dùng:</strong> ......................................</div>`
+          : "";
+        return `
       <tr>
         <td>${idx + 1}</td>
         <td>
           <div class="inv-med-name">${esc(it.medicine_name)}</div>
           <div class="inv-med-sub">Lô: ${esc(it.batch_no)}${it.batch_expiry_date ? ` · HSD: ${_fmtDateVN(it.batch_expiry_date)}` : ""}</div>
-          ${it.dosage_instruction ? `<div class="inv-dosage-line">💊 <strong>Liều dùng:</strong> ${esc(it.dosage_instruction)}</div>` : ""}
+          ${dosagePrintHtml}
+          <div class="inv-dosage-edit no-print" id="inv-dosage-edit-${it.id}" ${hasDosage ? "hidden" : ""}>
+            <input type="text" id="inv-dosage-inp-${it.id}" list="pos-dosage-datalist" class="input"
+                   style="flex:1;min-width:120px;padding:3px 6px;font-size:11.5px;background:#fff;"
+                   placeholder="💊 Nhập liều dùng in lên bill..." value="${esc(it.dosage_instruction || "")}" />
+            <select class="input" style="width:96px;padding:3px 4px;font-size:11px;background:#fff;"
+                    onchange="if(this.value){ saveInvoiceItemDosage(${order.id}, ${it.id}, this.value); this.value=''; }">
+              <option value="">⚡ Chọn nhanh</option>
+              ${DOSAGE_PRESETS.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}
+            </select>
+            <button type="button" class="btn btn-primary btn-xs" onclick="saveInvoiceItemDosage(${order.id}, ${it.id})">💾 Lưu</button>
+          </div>
         </td>
         <td class="num">
           <strong>${fmtNum(it.sale_qty ?? it.quantity)} ${esc(it.sale_unit || it.unit)}</strong>
@@ -2113,7 +2167,8 @@ function _paintInvoiceHtml(order, mode) {
         <td class="num">${useShortMoney ? fmtDots(it.unit_price) : fmtMoney(it.unit_price)}</td>
         <td class="num"><strong>${useShortMoney ? fmtDots(it.subtotal) : fmtMoney(it.subtotal)}</strong></td>
       </tr>
-    `
+    `;
+      }
     )
     .join("");
 
