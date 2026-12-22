@@ -1683,6 +1683,13 @@ async function viewSaleInvoice(orderId) {
   }
 }
 
+function onInvoicePaperSizeChange() {
+  const mode = document.getElementById("inv-paper-size")?.value || "a4";
+  const area = document.getElementById("invoice-print-area");
+  if (!area) return;
+  area.classList.toggle("paper-k80", mode === "k80");
+}
+
 function renderInvoiceModal(order) {
   document.getElementById("modal-print-title").textContent = "🧾 Hóa đơn bán lẻ & Hướng dẫn sử dụng thuốc";
   const rows = order.items
@@ -1691,16 +1698,16 @@ function renderInvoiceModal(order) {
       <tr>
         <td>${idx + 1}</td>
         <td>
-          <strong>${esc(it.medicine_name)}</strong> <span class="muted">(Lô: ${esc(it.batch_no)})</span>
-          ${it.dosage_instruction ? `<div class="muted">💊 <em>${esc(it.dosage_instruction)}</em></div>` : ""}
+          <div class="inv-med-name">${esc(it.medicine_name)}</div>
+          <div class="inv-med-sub">Lô: ${esc(it.batch_no)}${it.dosage_instruction ? ` · 💊 <em>${esc(it.dosage_instruction)}</em>` : ""}</div>
         </td>
         <td class="num">
-          ${fmtNum(it.sale_qty ?? it.quantity)} ${esc(it.sale_unit || it.unit)}
+          <strong>${fmtNum(it.sale_qty ?? it.quantity)} ${esc(it.sale_unit || it.unit)}</strong>
           ${
             Number(it.conversion_divisor) > 1
-              ? `<div class="muted" style="font-size:11px;">(= ${fmtNum(it.quantity)} ${esc(it.unit)}, ÷${it.conversion_divisor})</div>`
+              ? `<div class="inv-med-sub">(= ${fmtNum(it.quantity)} ${esc(it.unit)}, ÷${it.conversion_divisor})</div>`
               : Number(it.conversion_factor) > 1
-              ? `<div class="muted" style="font-size:11px;">(= ${fmtNum(it.quantity)} ${esc(it.unit)}, ×${it.conversion_factor})</div>`
+              ? `<div class="inv-med-sub">(= ${fmtNum(it.quantity)} ${esc(it.unit)}, ×${it.conversion_factor})</div>`
               : ""
           }
         </td>
@@ -1715,20 +1722,20 @@ function renderInvoiceModal(order) {
   document.getElementById("invoice-print-area").innerHTML = `
     <div class="inv-head">
       <h2>${esc(cfg.pharmacy_name.toUpperCase())}</h2>
-      ${cfg.address ? `<div class="muted" style="font-size:12px;">${esc(cfg.address)}</div>` : ""}
-      <div class="muted">Zalo CSKH &amp; Tư vấn Dược sĩ: ${esc(cfg.hotline)}</div>
-      <div style="margin-top:6px;"><strong>HÓA ĐƠN BÁN LẺ &amp; TƯ VẤN SỬ DỤNG THUỐC</strong></div>
+      ${cfg.address ? `<div class="inv-meta-line">${esc(cfg.address)}</div>` : ""}
+      <div class="inv-meta-line">Zalo CSKH &amp; Tư vấn Dược sĩ: <strong>${esc(cfg.hotline)}</strong></div>
+      <div class="inv-title">HÓA ĐƠN BÁN LẺ &amp; TƯ VẤN SỬ DỤNG THUỐC</div>
     </div>
-    <div class="grid-2-tight" style="margin-bottom:10px;font-size:13px;">
+    <div class="inv-info-grid">
       <div>
         <div>Mã HĐ: <strong>${esc(order.code)}</strong> ${order.status === "cancelled" ? `<span class="badge badge-danger">Đã hủy</span>` : ""}</div>
-        <div>Ngày giờ: ${esc(order.sale_date)}</div>
-        <div>Dược sĩ bán: ${esc(order.staff_name)}</div>
+        <div>Ngày giờ: <strong>${esc(order.sale_date)}</strong></div>
+        <div>Dược sĩ bán: <strong>${esc(order.staff_name)}</strong></div>
       </div>
       <div>
         <div>Khách hàng: <strong>${esc(order.customer_name || "Khách lẻ")}</strong></div>
-        <div>SĐT: ${esc(order.customer_phone || "—")}</div>
-        <div>Thanh toán: ${esc(order.payment_method)} ${order.prescription_code ? `· Rx: ${esc(order.prescription_code)}` : ""}</div>
+        <div>SĐT: <strong>${esc(order.customer_phone || "—")}</strong></div>
+        <div>Thanh toán: <strong>${esc(order.payment_method)}</strong>${order.prescription_code ? ` · Rx: ${esc(order.prescription_code)}` : ""}</div>
       </div>
     </div>
     ${
@@ -1736,7 +1743,7 @@ function renderInvoiceModal(order) {
         const bank = _getBankAccountByMethod(order.payment_method);
         const qrAmt = Number(order.debt_amount) > 0 && Number(order.paid_amount) === 0 ? Number(order.total_amount) : Number(order.debt_amount) > 0 ? Number(order.debt_amount) : Number(order.total_amount);
         return bank
-          ? `<div style="margin-bottom:10px;padding:7px 10px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          ? `<div style="margin-bottom:12px;padding:9px 12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;font-size:13.5px;line-height:1.5;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
                <span>🏦 <strong>Thông tin chuyển khoản (${esc(bank.typeLabel)}):</strong>
                ${esc(bank.bankShort)} · STK <strong>${esc(bank.accountNo)}</strong> · Chủ TK: <strong>${esc(bank.accountName)}</strong></span>
                <button type="button" class="btn btn-primary btn-xs no-print" onclick="openBankQrModal('${esc(bank.key)}', ${Number(qrAmt) || 0}, '${esc("Thanh toan " + order.code)}')">🔍 Hiện mã QR</button>
@@ -1747,7 +1754,7 @@ function renderInvoiceModal(order) {
     <table>
       <thead>
         <tr>
-          <th>#</th>
+          <th style="width:36px;">#</th>
           <th>Tên thuốc &amp; Cách dùng</th>
           <th class="num">SL</th>
           <th class="num">Đơn giá</th>
@@ -1756,18 +1763,19 @@ function renderInvoiceModal(order) {
       </thead>
       <tbody>${rows}</tbody>
     </table>
-    <div style="margin-top:12px;text-align:right;font-size:13.5px;">
+    <div class="inv-totals">
       <div>Tạm tính: ${fmtMoney(order.subtotal)}</div>
       ${order.discount_amount > 0 ? `<div>Giảm giá / Đổi điểm: -${fmtMoney(order.discount_amount)}</div>` : ""}
-      <div style="font-size:17px;color:var(--teal-dark);margin-top:4px;"><strong>Tổng thanh toán: ${fmtMoney(order.total_amount)}</strong></div>
-      ${Number(order.debt_amount) > 0 ? `<div style="color:#b45309;margin-top:2px;">Đã trả: ${fmtMoney(order.paid_amount)} · <strong>Còn nợ: ${fmtMoney(order.debt_amount)}</strong></div>` : ""}
-      ${order.points_earned > 0 ? `<div class="muted">Điểm tích lũy cộng thêm: +${order.points_earned} điểm</div>` : ""}
+      <div class="inv-grand-total">Tổng thanh toán: ${fmtMoney(order.total_amount)}</div>
+      ${Number(order.debt_amount) > 0 ? `<div style="color:#b45309;margin-top:4px;">Đã trả: ${fmtMoney(order.paid_amount)} · <strong>Còn nợ: ${fmtMoney(order.debt_amount)}</strong></div>` : ""}
+      ${order.points_earned > 0 ? `<div class="muted" style="font-size:13.5px;">Điểm tích lũy cộng thêm: +${order.points_earned} điểm</div>` : ""}
     </div>
-    ${order.note ? `<div style="margin-top:10px;padding:8px;background:#f8fafc;border-radius:6px;font-size:12.5px;">📝 Ghi chú: ${esc(order.note)}</div>` : ""}
-    <div style="text-align:center;margin-top:14px;font-size:12px;" class="muted">
-      ${esc(cfg.receipt_footer)} · Zalo tư vấn: ${esc(cfg.hotline)}
+    ${order.note ? `<div style="margin-top:12px;padding:10px 12px;background:#f8fafc;border-radius:6px;font-size:14px;line-height:1.5;">📝 Ghi chú: ${esc(order.note)}</div>` : ""}
+    <div class="inv-footer">
+      ${esc(cfg.receipt_footer)} · Zalo tư vấn: <strong>${esc(cfg.hotline)}</strong>
     </div>
   `;
+  onInvoicePaperSizeChange();
   openModal("modal-invoice");
 }
 
@@ -3195,13 +3203,22 @@ async function viewImportDetail(id) {
       items.length > shownItems.length
         ? `<tr><td colspan="7" class="muted" style="text-align:center;padding:8px;">Đang hiển thị ${shownItems.length} / ${items.length} mặt hàng (để xem toàn bộ hãy bấm <strong>📥 Xuất Excel Tồn kho</strong> hoặc <strong>📊 Xuất Excel Toàn bộ</strong>).</td></tr>`
         : "";
+    const cfg = getStoreCfg();
     document.getElementById("import-detail-body").innerHTML = `
-      <div class="grid-2-tight" style="margin-bottom:12px;">
+      <div class="inv-head">
+        <h2>${esc(cfg.pharmacy_name.toUpperCase())}</h2>
+        <div class="inv-meta-line">Zalo CSKH: <strong>${esc(cfg.hotline)}</strong></div>
+        <div class="inv-title">${isOpening ? "PHIẾU NHẬP TỒN ĐẦU KỲ" : "PHIẾU NHẬP KHO HÀNG HÓA"}</div>
+      </div>
+      <div class="inv-info-grid">
         <div>
-          <strong>Mã phiếu:</strong> ${esc(d.code)} ${isOpening ? `<span class="badge badge-info">📊 Phiếu nhập tồn đầu kỳ (không ghi chi tiền Sổ quỹ)</span>` : ""}
-          <br/><strong>Nguồn / NCC:</strong> ${esc(d.supplier_name)}
+          <div><strong>Mã phiếu:</strong> ${esc(d.code)} ${isOpening ? `<span class="badge badge-info">📊 Tồn đầu kỳ (không ghi chi Sổ quỹ)</span>` : ""}</div>
+          <div><strong>Nguồn / NCC:</strong> ${esc(d.supplier_name)}</div>
         </div>
-        <div><strong>Ngày nhập:</strong> ${esc(d.import_date)}<br/><strong>Hóa đơn:</strong> ${esc(d.invoice_no || "—")}</div>
+        <div>
+          <div><strong>Ngày nhập:</strong> ${esc(d.import_date)}</div>
+          <div><strong>Hóa đơn:</strong> ${esc(d.invoice_no || "—")}</div>
+        </div>
       </div>
       <table>
         <thead><tr><th>Thuốc</th><th>Số lô &amp; HSD</th><th class="num">SL</th><th class="num">Giá nhập</th><th class="num">CK</th><th class="num">VAT</th><th class="num">Thành tiền</th></tr></thead>
@@ -3209,11 +3226,11 @@ async function viewImportDetail(id) {
           ${shownItems
             .map(
               (it) => `<tr>
-                <td>${esc(it.medicine_name)}</td>
-                <td><code>${esc(it.batch_no)}</code><div class="muted">${esc(it.expiry_date)}</div></td>
+                <td><div class="inv-med-name">${esc(it.medicine_name)}</div></td>
+                <td><code>${esc(it.batch_no)}</code><div class="inv-med-sub">${esc(it.expiry_date)}</div></td>
                 <td class="num">
-                  ${fmtQty(it.import_qty)} ${esc(it.import_unit)}
-                  ${it.conversion_factor > 1 ? `<div class="muted">(= ${fmtQty(it.quantity)} ${esc(it.unit)})</div>` : ""}
+                  <strong>${fmtQty(it.import_qty)} ${esc(it.import_unit)}</strong>
+                  ${it.conversion_factor > 1 ? `<div class="inv-med-sub">(= ${fmtQty(it.quantity)} ${esc(it.unit)})</div>` : ""}
                 </td>
                 <td class="num">${fmtMoney(it.import_unit_price)}/${esc(it.import_unit)}</td>
                 <td class="num">${it.discount_pct || 0}%</td>
@@ -3224,11 +3241,11 @@ async function viewImportDetail(id) {
             .join("")}${moreNotice}
         </tbody>
       </table>
-      <div style="text-align:right;margin-top:12px;font-size:14px;">
+      <div class="inv-totals">
         ${d.discount_amount > 0 ? `<div>Tạm tính: ${fmtMoney(d.subtotal_amount || d.total_amount + d.discount_amount)}</div><div>Chiết khấu tổng đơn: -${fmtMoney(d.discount_amount)}</div>` : ""}
-        <div style="font-size:16px;margin-top:4px;">Tổng giá trị nhập: <strong>${fmtMoney(d.total_amount)}</strong></div>
+        <div class="inv-grand-total">Tổng giá trị nhập: ${fmtMoney(d.total_amount)}</div>
       </div>
-      <div style="margin-top:12px;text-align:right;">
+      <div style="margin-top:12px;text-align:right;" class="no-print">
         <button class="btn btn-primary btn-sm" onclick="printImportOrderBarcodes(${d.id})">🏷️ In tem mã vạch phiếu nhập</button>
       </div>
     `;
@@ -3323,7 +3340,9 @@ function openBarcodeModal(medId = null, batchId = null, qty = 6) {
 function openBarcodeModalForImport(d) {
   _populateBarcodeAddSelect();
   document.getElementById("bc-modal-title").textContent = `🏷️ Tùy chỉnh giá & In tem phiếu nhập ${d.code}`;
-  state.barcodeItems = d.items.map((it) => ({
+  const isLargeImport = (d.items || []).length > 30;
+  const sourceItems = isLargeImport ? (d.items || []).slice(0, 60) : (d.items || []);
+  state.barcodeItems = sourceItems.map((it) => ({
     medicine_id: it.medicine_id,
     batch_id: it.batch_id,
     sku: it.sku,
@@ -3332,11 +3351,14 @@ function openBarcodeModalForImport(d) {
     unit: it.unit,
     import_price: it.import_price,
     sale_price: it.sale_price,
-    default_qty: it.quantity,
-    qty: it.quantity,
+    default_qty: isLargeImport ? 1 : it.quantity,
+    qty: isLargeImport ? 1 : Math.min(20, Math.max(1, Number(it.quantity) || 1)),
     batch_no: it.batch_no,
     expiry_date: it.expiry_date,
   }));
+  if (isLargeImport) {
+    toast(`Phiếu lớn (${d.items.length} mã): đang nạp sẵn 60 mã đầu (mỗi mã 1 tem) để tránh đơ máy; chị có thể thêm mã khác ở ô trên.`);
+  }
   renderBarcodeEditorTable();
   openModal("modal-barcode");
 }
@@ -3431,23 +3453,33 @@ function renderBarcodePreview() {
   const cols = document.getElementById("bc-cols").value;
 
   let totalStickers = 0;
+  let renderedCount = 0;
+  const MAX_RENDER = 180;
   const htmlParts = [];
   for (const it of state.barcodeItems) {
     const qty = Math.min(200, Math.max(0, Number(it.qty) || 0));
     if (qty <= 0) continue;
     totalStickers += qty;
-    const svg = renderBarcodeSvg(it.barcode || it.sku, 34);
+    if (renderedCount >= MAX_RENDER) continue;
+    const drawQty = Math.min(qty, MAX_RENDER - renderedCount);
+    renderedCount += drawQty;
+    const svg = renderBarcodeSvg(it.barcode || it.sku, 44);
     const sticker = `
       <div class="barcode-sticker">
         <div class="st-brand">${esc(getStoreCfg().pharmacy_name.toUpperCase())} · ${esc(it.sku)}</div>
         <div class="st-name">${esc(it.name)}</div>
-        ${svg}
+        <div class="st-svg-wrap">${svg}</div>
         <div class="st-code">${esc(it.barcode || it.sku)}</div>
         ${showPrice ? `<div class="st-meta">${fmtMoney(it.sale_price)} / ${esc(it.unit)}</div>` : ""}
         ${showLot && it.batch_no ? `<div class="st-lot">Lô: ${esc(it.batch_no)} · HSD: ${esc(it.expiry_date)}</div>` : ""}
       </div>
     `;
-    htmlParts.push(sticker.repeat(qty));
+    htmlParts.push(sticker.repeat(drawQty));
+  }
+  if (totalStickers > MAX_RENDER) {
+    htmlParts.push(
+      `<div class="muted no-print" style="grid-column:1/-1;text-align:center;padding:8px;">Đang hiển thị ${MAX_RENDER} / ${totalStickers} tem đầu để trang in mượt mà không bị chồng nét.</div>`
+    );
   }
 
   document.getElementById("bc-total-count").textContent = totalStickers;
