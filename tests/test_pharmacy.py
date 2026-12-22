@@ -1979,6 +1979,8 @@ class PharmacySystemTests(unittest.TestCase):
                 self.assertIn("inv-dosage-line", body)
                 self.assertIn("DOSAGE_PRESETS", body)
                 self.assertIn("saveInvoiceItemDosage", body)
+                self.assertIn("inv-item-top-row", body)
+                self.assertIn("inv-item-val-row", body)
             if path == "/":
                 self.assertIn('option value="k80" selected', body)
                 self.assertIn('id="pos-dosage-datalist"', body)
