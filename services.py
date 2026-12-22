@@ -1125,10 +1125,25 @@ def update_reorder_status(conn: sqlite3.Connection, reorder_id: int, data: dict[
     return get_reorder_order_detail(conn, reorder_id)
 
 
+_SUPPLIER_LABEL_SQL = (
+    "CASE "
+    "WHEN io.supplier_id IS NULL AND (UPPER(COALESCE(io.invoice_no, '')) = 'TON-DAU-KY' OR UPPER(COALESCE(io.code, '')) LIKE 'TDK-%') "
+    "THEN 'Tồn đầu kỳ (Nội bộ)' "
+    "ELSE COALESCE(s.name, 'Nhà cung cấp lẻ') "
+    "END"
+)
+_OPENING_STOCK_FLAG_SQL = (
+    "CASE "
+    "WHEN UPPER(COALESCE(io.invoice_no, '')) = 'TON-DAU-KY' OR UPPER(COALESCE(io.code, '')) LIKE 'TDK-%' "
+    "THEN 1 ELSE 0 END"
+)
+
+
 def list_import_orders(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute(
-        """
-        SELECT io.*, COALESCE(s.name, 'Nhà cung cấp lẻ') AS supplier_name,
+        f"""
+        SELECT io.*, {_SUPPLIER_LABEL_SQL} AS supplier_name,
+               {_OPENING_STOCK_FLAG_SQL} AS is_opening_stock,
                (SELECT COUNT(*) FROM import_items ii WHERE ii.import_order_id = io.id) AS item_count,
                (SELECT COALESCE(SUM(ii.quantity), 0) FROM import_items ii WHERE ii.import_order_id = io.id) AS total_qty
         FROM import_orders io
@@ -1141,8 +1156,9 @@ def list_import_orders(conn: sqlite3.Connection) -> list[dict[str, Any]]:
 
 def get_import_order_detail(conn: sqlite3.Connection, order_id: int) -> dict[str, Any]:
     row = conn.execute(
-        """
-        SELECT io.*, COALESCE(s.name, 'Nhà cung cấp lẻ') AS supplier_name
+        f"""
+        SELECT io.*, {_SUPPLIER_LABEL_SQL} AS supplier_name,
+               {_OPENING_STOCK_FLAG_SQL} AS is_opening_stock
         FROM import_orders io
         LEFT JOIN suppliers s ON s.id = io.supplier_id
         WHERE io.id = ?
@@ -1987,9 +2003,10 @@ def get_reports(conn: sqlite3.Connection, start_date: str | None = None, end_dat
 
     # Detailed Report 2: Import items & VAT breakdown in period
     import_detail_rows = conn.execute(
-        """
+        f"""
         SELECT io.id AS import_order_id, io.import_date, io.code, io.invoice_no,
-               COALESCE(s.name, 'Nhà cung cấp lẻ') AS supplier_name,
+               {_SUPPLIER_LABEL_SQL} AS supplier_name,
+               {_OPENING_STOCK_FLAG_SQL} AS is_opening_stock,
                m.sku, m.name AS medicine_name, m.unit,
                ii.batch_no, ii.expiry_date,
                COALESCE(ii.import_unit, m.unit) AS import_unit,
@@ -4338,13 +4355,13 @@ def _map_opening_columns(header_row: list[Any]) -> dict[str, int]:
         "name": ("ten thuoc", "ten hang hoa", "ten hang", "ten san pham", "hang hoa", "medicine_name", "ten"),
         "active_ingredient": ("hoat chat", "thanh phan"),
         "category": ("nhom thuoc", "nhom hang", "danh muc", "nhom", "category"),
-        "product_type": ("phan loai", "loai thuoc", "ke don", "rx", "product_type"),
+        "product_type": ("phan loai", "loai thuoc", "loai sp", "loai san pham", "ke don", "rx", "product_type"),
         "base_unit": ("don vi ban", "dv ban", "dvb", "don vi tinh", "dvt", "don vi nho nhat"),
         "import_unit": ("don vi nhap", "dv nhap", "dvn", "quy cach nhap"),
         "conversion_factor": ("quy doi", "he so quy doi", "he so", "conversion"),
         "batch_no": ("so lo", "lo sx", "ma lo", "lo", "batch"),
         "expiry_date": ("han su dung", "hsd", "ngay het han", "han dung", "expiry"),
-        "qty": ("so luong ton", "ton dau ky", "so luong", "sl ton", "sl nhap", "ton kho", "ton", "quantity", "sl"),
+        "qty": ("so luong ton", "ton dau ky", "ton hop le", "so luong", "sl ton", "sl nhap", "ton kho", "ton", "quantity", "sl"),
         "import_price": ("gia von", "gia nhap", "don gia von", "don gia nhap", "import price"),
         "sale_price": ("gia ban le", "gia ban", "don gia ban", "sale price"),
         "min_stock": ("dinh muc toi thieu", "dinh muc", "ton toi thieu", "min stock"),
@@ -4942,6 +4959,7 @@ def parse_opening_stock_file(conn: sqlite3.Connection, data: dict[str, Any]) -> 
         raw_imp_unit = str(_cell(r, "import_unit") or "").strip()
         conv = max(1, int(round(_excel.parse_flexible_number(_cell(r, "conversion_factor"), 1.0))))
         batch_no = str(_cell(r, "batch_no") or "").strip() or f"{auto_batch_tag}-{len(parsed_rows) + 1:03d}"
+        raw_exp_cell = str(_cell(r, "expiry_date") or "").strip()
         expiry_date = _excel.parse_flexible_expiry(_cell(r, "expiry_date"))
         qty_raw = _excel.parse_flexible_number(_cell(r, "qty"), 0.0)
         qty_imp = round(qty_raw, 4) if qty_raw > 0 else 0.0
@@ -4965,11 +4983,11 @@ def parse_opening_stock_file(conn: sqlite3.Connection, data: dict[str, Any]) -> 
         if not name:
             errors.append("Thiếu Tên thuốc")
         if not expiry_date:
-            if has_expiry_col:
+            if has_expiry_col and raw_exp_cell:
                 errors.append("Hạn sử dụng không hợp lệ (cần DD/MM/YYYY hoặc YYYY-MM-DD)")
             else:
                 expiry_date = default_expiry_str
-                warnings.append(f"Không có cột HSD -> mặc định {default_expiry_str}")
+                warnings.append(f"Chưa có HSD -> mặc định {default_expiry_str}")
         elif expiry_date < today_str:
             warnings.append(f"Lô đã hết hạn ({expiry_date})")
         if qty_raw < 0:
@@ -5065,8 +5083,12 @@ def commit_opening_stock(conn: sqlite3.Connection, data: dict[str, Any], staff_n
         if mode == "reset_all":
             conn.execute("UPDATE batches SET quantity_remaining = 0")
 
-        count = conn.execute("SELECT COUNT(*) FROM import_orders").fetchone()[0] + 1
-        code = f"TDK-{datetime.now().strftime('%Y%m%d')}-{count:03d}"
+        seq = int(conn.execute("SELECT COALESCE(MAX(id), 0) FROM import_orders").fetchone()[0] or 0) + 1
+        date_tag = datetime.now().strftime("%Y%m%d")
+        code = f"TDK-{date_tag}-{seq:03d}"
+        while conn.execute("SELECT 1 FROM import_orders WHERE code = ?", (code,)).fetchone():
+            seq += 1
+            code = f"TDK-{date_tag}-{seq:03d}"
         cur = conn.execute(
             """INSERT INTO import_orders (
                 code, supplier_id, invoice_no, import_date, subtotal_amount,
