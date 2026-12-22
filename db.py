@@ -68,18 +68,18 @@ def hash_pin(pin: str) -> str:
 
 def _require_initial_pin(env_var: str) -> str:
     val = str(os.environ.get(env_var) or "").strip()
-    if not re.fullmatch(r"\d{8,}", val):
+    if not re.fullmatch(r"\d{4,}", val):
         raise ValueError(
-            f"Thiếu hoặc không hợp lệ biến môi trường {env_var}: cần ít nhất 8 chữ số (0-9) khi khởi tạo database lần đầu."
+            f"Thiếu hoặc không hợp lệ biến môi trường {env_var}: cần ít nhất 4 chữ số (0-9) khi khởi tạo database lần đầu."
         )
     return val
 
 
 def _fallback_pin_from_env(env_var: str) -> str:
     val = str(os.environ.get(env_var) or "").strip()
-    if re.fullmatch(r"\d{8,}", val):
+    if re.fullmatch(r"\d{4,}", val):
         return val
-    return "".join(str(secrets.randbelow(10)) for _ in range(12))
+    return "".join(str(secrets.randbelow(10)) for _ in range(8))
 
 
 def slugify_username(name: str, fallback_idx: int = 1) -> str:

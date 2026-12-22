@@ -1538,8 +1538,8 @@ class PharmacySystemTests(unittest.TestCase):
         self.assertEqual(len(fin_after["entries"]), cb_count_before)
         self.assertEqual(len(fin_after["supplier_debts"]), debt_count_before)
 
-    def test_33_env_initial_pin_and_eight_digit_pin_no_lockout(self) -> None:
-        # 1. Fresh DB requires OWNER_INITIAL_PIN & STAFF_INITIAL_PIN (>= 8 digits)
+    def test_33_env_initial_pin_and_four_digit_pin_no_lockout(self) -> None:
+        # 1. Fresh DB requires OWNER_INITIAL_PIN & STAFF_INITIAL_PIN (>= 4 digits)
         old_owner = os.environ.get("OWNER_INITIAL_PIN")
         old_staff = os.environ.get("STAFF_INITIAL_PIN")
         try:
@@ -1551,8 +1551,8 @@ class PharmacySystemTests(unittest.TestCase):
                     db.init_db(db_path=fresh_db, seed=True)
 
                 fresh_short = os.path.join(td, "fresh_short_pin.db")
-                os.environ["OWNER_INITIAL_PIN"] = "1234"
-                os.environ["STAFF_INITIAL_PIN"] = "0000"
+                os.environ["OWNER_INITIAL_PIN"] = "123"
+                os.environ["STAFF_INITIAL_PIN"] = "000"
                 with self.assertRaises(ValueError):
                     db.init_db(db_path=fresh_short, seed=True)
         finally:
@@ -1561,36 +1561,36 @@ class PharmacySystemTests(unittest.TestCase):
             if old_staff is not None:
                 os.environ["STAFF_INITIAL_PIN"] = old_staff
 
-        # 2. Old 4-digit defaults ("1234" / "0000") must be rejected
+        # 2. Old 4-digit defaults ("1234" / "0000") must be rejected when env PINs are configured differently
         for u, legacy_pin in (("thom", "1234"), ("phuong", "0000")):
             s_legacy, _ = self._req("/api/auth/login", method="POST", body={"username": u, "pin": legacy_pin}, token="")
             self.assertEqual(s_legacy, 401)
 
-        # 3. Minimum 8 numeric digits enforced on staff create, staff update, and own PIN change
+        # 3. Minimum 4 numeric digits enforced on staff create, staff update, and own PIN change
         s_short_stf, _ = self._req(
             "/api/staff",
             method="POST",
-            body={"name": "Nhân viên Test", "username": "nvtest", "pin": "1234567"},
+            body={"name": "Nhân viên Test", "username": "nvtest", "pin": "123"},
         )
         self.assertEqual(s_short_stf, 400)
         s_alpha_stf, _ = self._req(
             "/api/staff",
             method="POST",
-            body={"name": "Nhân viên Test", "username": "nvtest", "pin": "1234abcd"},
+            body={"name": "Nhân viên Test", "username": "nvtest", "pin": "12ab"},
         )
         self.assertEqual(s_alpha_stf, 400)
 
         s_ok_stf, new_stf = self._req(
             "/api/staff",
             method="POST",
-            body={"name": "Nhân viên Test 8", "username": "nvtest8", "pin": "1234567890"},
+            body={"name": "Nhân viên Test 4", "username": "nvtest8", "pin": "1234"},
         )
         self.assertEqual(s_ok_stf, 201)
 
         s_short_own, _ = self._req(
             "/api/auth/change-pin",
             method="POST",
-            body={"old_pin": TEST_OWNER_PIN, "new_pin": "7654321"},
+            body={"old_pin": TEST_OWNER_PIN, "new_pin": "765"},
         )
         self.assertEqual(s_short_own, 400)
 
@@ -1607,24 +1607,24 @@ class PharmacySystemTests(unittest.TestCase):
         s_good, good_res = self._req(
             "/api/auth/login",
             method="POST",
-            body={"username": "nvtest8", "pin": "1234567890"},
+            body={"username": "nvtest8", "pin": "1234"},
             token="",
         )
         self.assertEqual(s_good, 200)
         self.assertEqual(good_res["user"]["username"], "nvtest8")
 
-        # Self PIN change with >= 8 digits succeeds
+        # Self PIN change with >= 4 digits succeeds
         s_chg, _ = self._req(
             "/api/auth/change-pin",
             method="POST",
-            body={"old_pin": "1234567890", "new_pin": "98765432"},
+            body={"old_pin": "1234", "new_pin": "5678"},
             token=good_res["token"],
         )
         self.assertEqual(s_chg, 200)
         s_relog, _ = self._req(
             "/api/auth/login",
             method="POST",
-            body={"username": "nvtest8", "pin": "98765432"},
+            body={"username": "nvtest8", "pin": "5678"},
             token="",
         )
         self.assertEqual(s_relog, 200)

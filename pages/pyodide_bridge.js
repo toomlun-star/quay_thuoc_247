@@ -58,8 +58,8 @@
       box.style.cssText = "display:flex;flex-direction:column;gap:10px;width:min(360px,100%);text-align:left;margin-top:8px";
       const field = (id, label) =>
         '<label style="display:flex;flex-direction:column;gap:4px;font-weight:600">' + label +
-        '<input id="' + id + '" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{8,}" required ' +
-        'style="font:inherit;padding:10px 12px;border:1px solid #b9c6c2;border-radius:8px" placeholder="Tối thiểu 8 chữ số"></label>';
+        '<input id="' + id + '" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4,}" required ' +
+        'style="font:inherit;padding:10px 12px;border:1px solid #b9c6c2;border-radius:8px" placeholder="Tối thiểu 4 chữ số"></label>';
       box.innerHTML =
         field("init-owner-pin", "PIN Chủ nhà thuốc (tài khoản thom)") +
         field("init-owner-pin2", "Nhập lại PIN Chủ nhà thuốc") +
@@ -73,7 +73,7 @@
         ev.preventDefault();
         const owner = val("init-owner-pin"), staff = val("init-staff-pin");
         const err = box.querySelector("#init-pin-error");
-        if (!/^[0-9]{8,}$/.test(owner) || !/^[0-9]{8,}$/.test(staff)) return (err.textContent = "Mỗi PIN cần ít nhất 8 chữ số (0–9).");
+        if (!/^[0-9]{4,}$/.test(owner) || !/^[0-9]{4,}$/.test(staff)) return (err.textContent = "Mỗi PIN cần ít nhất 4 chữ số (0–9).");
         if (owner !== val("init-owner-pin2")) return (err.textContent = "Hai lần nhập PIN Chủ nhà thuốc không khớp.");
         if (staff !== val("init-staff-pin2")) return (err.textContent = "Hai lần nhập PIN Dược sĩ không khớp.");
         if (owner === staff) return (err.textContent = "Hai tài khoản nên dùng PIN khác nhau.");

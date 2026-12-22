@@ -2048,7 +2048,7 @@
                   </div>
                   <div>
                     <label class="field-label">Đặt mã PIN mới (trống = giữ nguyên)</label>
-                    <input type="password" id="perm-new-pin" class="input" minlength="8" pattern="[0-9]{8,}" inputmode="numeric" placeholder="Nhập PIN mới (tối thiểu 8 chữ số)" autocomplete="new-password" />
+                    <input type="password" id="perm-new-pin" class="input" minlength="4" pattern="[0-9]{4,}" inputmode="numeric" placeholder="Nhập PIN mới (từ 4 chữ số)" autocomplete="new-password" />
                   </div>
                   <div>
                     <label class="field-label">Chiết khấu POS tối đa (%)</label>
@@ -2294,7 +2294,7 @@
             </div>
             <div>
               <label class="field-label">Mã PIN đăng nhập *</label>
-              <input type="password" id="stf-pin" class="input" required minlength="8" pattern="[0-9]{8,}" inputmode="numeric" placeholder="Tối thiểu 8 chữ số" autocomplete="new-password" />
+              <input type="password" id="stf-pin" class="input" required minlength="4" pattern="[0-9]{4,}" inputmode="numeric" placeholder="Từ 4 chữ số trở lên" autocomplete="new-password" />
             </div>
           </div>
           <div class="form-grid-3">
@@ -2771,19 +2771,14 @@
       <div class="auth-head">
         <div class="brand-logo brand-logo-lg" style="margin:0 auto 10px;"><img src="logo.svg" alt="ThơmCare" class="brand-logo-img" /></div>
         <h2 id="auth-title">ThơmCare · Nhà Thuốc Nguyễn Bàng</h2>
-        <p class="muted" id="auth-subtitle">Chọn tài khoản và nhập mã PIN riêng để mở phần mềm theo phân quyền</p>
+        <p class="muted" id="auth-subtitle">Chọn Chủ nhà thuốc hoặc Nhân viên rồi nhập mã PIN</p>
       </div>
       <div class="auth-accounts-grid" id="auth-accounts-grid"></div>
       <form onsubmit="submitAuthLogin(event)" class="stack-gap" style="margin-top:10px;">
-        <div class="form-grid-2">
-          <div>
-            <label class="field-label">Tài khoản (Username)</label>
-            <input type="text" id="auth-username" class="input" required placeholder="VD: thom, phuong" autocomplete="username" />
-          </div>
-          <div>
-            <label class="field-label">Mã PIN *</label>
-            <input type="password" id="auth-pin" class="input" required inputmode="numeric" placeholder="Nhập mã PIN (tối thiểu 8 số)..." autocomplete="current-password" />
-          </div>
+        <input type="hidden" id="auth-username" required />
+        <div>
+          <label class="field-label" id="auth-pin-label">Mã PIN đăng nhập *</label>
+          <input type="password" id="auth-pin" class="input" required inputmode="numeric" placeholder="Nhập mã PIN (từ 4 chữ số)..." autocomplete="current-password" style="text-align:center;font-size:18px;letter-spacing:4px;" />
         </div>
         <div class="auth-keypad">
           <button type="button" class="btn btn-secondary btn-sm" onclick="appendAuthPin('1')">1</button>
@@ -2806,7 +2801,7 @@
         </div>
       </form>
       <div class="muted" id="auth-demo-hint" style="margin-top:10px;font-size:11.5px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:7px 10px;">
-        🔒 Đăng nhập bằng mã PIN bảo mật (từ 8 chữ số trở lên, thiết lập khi khởi tạo hệ thống). Chủ nhà thuốc <strong>Trần Thơm</strong> có thể thêm nhân viên, đổi PIN &amp; phân quyền trong mục <strong>⚙️ Phân quyền</strong>.
+        🔑 Chọn <strong>Chủ nhà thuốc</strong> hoặc <strong>Nhân viên</strong> rồi nhập mã PIN (từ 4 chữ số trở lên) để vào ca làm việc.
       </div>
     </div>
   </div>
@@ -2833,7 +2828,7 @@
         <div class="field-label" style="margin-bottom:6px;">🔑 Đổi mã PIN cá nhân</div>
         <div class="form-grid-2">
           <input type="password" id="own-old-pin" class="input input-sm" inputmode="numeric" placeholder="PIN hiện tại" required />
-          <input type="password" id="own-new-pin" class="input input-sm" inputmode="numeric" pattern="[0-9]{8,}" placeholder="PIN mới (tối thiểu 8 chữ số)" required minlength="8" />
+          <input type="password" id="own-new-pin" class="input input-sm" inputmode="numeric" pattern="[0-9]{4,}" placeholder="PIN mới (từ 4 chữ số)" required minlength="4" />
         </div>
         <div style="text-align:right;margin-top:8px;">
           <button type="submit" class="btn btn-secondary btn-xs">Lưu mã PIN mới</button>

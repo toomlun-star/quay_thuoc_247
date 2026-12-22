@@ -10,7 +10,7 @@ Phần mềm web chạy trực tiếp trên máy tính Windows (thuần Python 3
 - Xem hướng dẫn chi tiết từng bước trong file **`HUONG_DAN_CAI_DAT_O_QUAY.txt`**.
 
 ## Tài khoản & Biến môi trường khởi tạo
-Khi khởi tạo database lần đầu (`staff` trống), hệ thống đọc mã PIN ban đầu (ít nhất **8 chữ số**) từ 2 biến môi trường:
+Khi khởi tạo database lần đầu (`staff` trống), hệ thống đọc mã PIN ban đầu (ít nhất **4 chữ số**) từ 2 biến môi trường:
 - `OWNER_INITIAL_PIN` — PIN ban đầu cho tài khoản **Chủ nhà thuốc** (`thom`)
 - `STAFF_INITIAL_PIN` — PIN ban đầu cho tài khoản **Nhân viên bán hàng** (`phuong`)
 - `DB_PATH` — Đường dẫn file SQLite (ví dụ `/data/pharmacy.db` khi deploy kèm Volume trên Railway)

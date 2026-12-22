@@ -221,7 +221,7 @@ def logout_session(conn: sqlite3.Connection, token: str) -> None:
         conn.commit()
 
 
-MIN_PIN_LENGTH = 8
+MIN_PIN_LENGTH = 4
 
 
 def _validate_pin(pin_value: Any) -> str:

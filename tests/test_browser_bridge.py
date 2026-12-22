@@ -107,7 +107,7 @@ class BrowserFirstStartTest(unittest.TestCase):
 
     def test_short_pin_is_refused(self) -> None:
         with self.assertRaises(ValueError):
-            browser_bridge.startup("1234", "87654321")
+            browser_bridge.startup("123", "87654321")
 
 
 if __name__ == "__main__":
