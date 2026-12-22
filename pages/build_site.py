@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PY_FILES = ["app.py", "db.py", "services.py", "excel_io.py", "browser_bridge.py"]
+PY_FILES = ["app.py", "db.py", "services.py", "dosage_guides.py", "excel_io.py", "browser_bridge.py"]
 SAMPLES = ["samples/mau_hoa_don_vat_tt78.xml"]
 
 
