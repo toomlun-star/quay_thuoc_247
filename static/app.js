@@ -2168,11 +2168,11 @@ async function commitOpeningStock() {
       }),
     });
     toast(
-      `Đã chốt tồn đầu kỳ (${res.import_order.code}): nạp ${res.batches_count} lô (${res.created_medicines} thuốc mới, ${res.matched_medicines} thuốc cũ)!`
+      `Đã lưu thành Phiếu nhập tồn đầu kỳ (${res.import_order.code}): ${res.batches_count} lô (${res.created_medicines} thuốc mới, ${res.matched_medicines} thuốc cũ)!`
     );
     clearOpeningStockPreview();
-    await Promise.all([loadInventoryData(), loadPosData(), loadOverview()]);
-    setInvSubTab("stock");
+    await Promise.all([loadInventoryData(), loadPosData(), loadOverview(), loadImportHistory()]);
+    setInvSubTab("import-history");
   } catch (err) {
     toast(err.message, "error");
   } finally {
@@ -3156,22 +3156,29 @@ async function loadImportHistory() {
   try {
     const list = await api("/api/imports");
     document.getElementById("imp-history-body").innerHTML = list
-      .map(
-        (io) => `<tr>
-          <td><strong>${esc(io.code)}</strong></td>
+      .map((io) => {
+        const isOpening = !!io.is_opening_stock || String(io.code || "").startsWith("TDK-") || io.invoice_no === "TON-DAU-KY";
+        return `<tr>
+          <td>
+            <strong>${esc(io.code)}</strong>
+            ${isOpening ? `<div style="margin-top:3px;"><span class="badge badge-info">📊 Phiếu tồn đầu kỳ</span></div>` : ""}
+          </td>
           <td>${esc(io.import_date)}</td>
-          <td>${esc(io.supplier_name)}</td>
+          <td>
+            <div>${esc(io.supplier_name)}</div>
+            ${io.note ? `<div class="muted" style="font-size:11px;max-width:260px;">${esc(io.note)}</div>` : ""}
+          </td>
           <td>${esc(io.invoice_no || "—")}</td>
           <td>${esc(io.staff_name)}</td>
           <td class="num">${io.item_count}</td>
-          <td class="num">${io.total_qty}</td>
+          <td class="num">${fmtQty(io.total_qty)}</td>
           <td class="num"><strong>${fmtMoney(io.total_amount)}</strong></td>
           <td class="row-gap">
             <button class="btn btn-secondary btn-xs" onclick="viewImportDetail(${io.id})">Chi tiết</button>
             <button class="btn btn-primary btn-xs" onclick="printImportOrderBarcodes(${io.id})">🏷️ In tem</button>
           </td>
-        </tr>`
-      )
+        </tr>`;
+      })
       .join("");
   } catch (err) {
     toast(err.message, "error");
@@ -3181,22 +3188,32 @@ async function loadImportHistory() {
 async function viewImportDetail(id) {
   try {
     const d = await api(`/api/imports/${id}`);
+    const isOpening = !!d.is_opening_stock || String(d.code || "").startsWith("TDK-") || d.invoice_no === "TON-DAU-KY";
+    const items = d.items || [];
+    const shownItems = items.slice(0, 250);
+    const moreNotice =
+      items.length > shownItems.length
+        ? `<tr><td colspan="7" class="muted" style="text-align:center;padding:8px;">Đang hiển thị ${shownItems.length} / ${items.length} mặt hàng (để xem toàn bộ hãy bấm <strong>📥 Xuất Excel Tồn kho</strong> hoặc <strong>📊 Xuất Excel Toàn bộ</strong>).</td></tr>`
+        : "";
     document.getElementById("import-detail-body").innerHTML = `
       <div class="grid-2-tight" style="margin-bottom:12px;">
-        <div><strong>Mã phiếu:</strong> ${esc(d.code)}<br/><strong>NCC:</strong> ${esc(d.supplier_name)}</div>
+        <div>
+          <strong>Mã phiếu:</strong> ${esc(d.code)} ${isOpening ? `<span class="badge badge-info">📊 Phiếu nhập tồn đầu kỳ (không ghi chi tiền Sổ quỹ)</span>` : ""}
+          <br/><strong>Nguồn / NCC:</strong> ${esc(d.supplier_name)}
+        </div>
         <div><strong>Ngày nhập:</strong> ${esc(d.import_date)}<br/><strong>Hóa đơn:</strong> ${esc(d.invoice_no || "—")}</div>
       </div>
       <table>
         <thead><tr><th>Thuốc</th><th>Số lô &amp; HSD</th><th class="num">SL</th><th class="num">Giá nhập</th><th class="num">CK</th><th class="num">VAT</th><th class="num">Thành tiền</th></tr></thead>
         <tbody>
-          ${d.items
+          ${shownItems
             .map(
               (it) => `<tr>
                 <td>${esc(it.medicine_name)}</td>
                 <td><code>${esc(it.batch_no)}</code><div class="muted">${esc(it.expiry_date)}</div></td>
                 <td class="num">
-                  ${it.import_qty} ${esc(it.import_unit)}
-                  ${it.conversion_factor > 1 ? `<div class="muted">(= ${it.quantity} ${esc(it.unit)})</div>` : ""}
+                  ${fmtQty(it.import_qty)} ${esc(it.import_unit)}
+                  ${it.conversion_factor > 1 ? `<div class="muted">(= ${fmtQty(it.quantity)} ${esc(it.unit)})</div>` : ""}
                 </td>
                 <td class="num">${fmtMoney(it.import_unit_price)}/${esc(it.import_unit)}</td>
                 <td class="num">${it.discount_pct || 0}%</td>
@@ -3204,7 +3221,7 @@ async function viewImportDetail(id) {
                 <td class="num"><strong>${fmtMoney(it.subtotal)}</strong></td>
               </tr>`
             )
-            .join("")}
+            .join("")}${moreNotice}
         </tbody>
       </table>
       <div style="text-align:right;margin-top:12px;font-size:14px;">

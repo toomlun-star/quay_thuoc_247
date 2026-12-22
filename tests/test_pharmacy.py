@@ -1518,10 +1518,17 @@ class PharmacySystemTests(unittest.TestCase):
         )
         self.assertEqual(s_c, 201)
         self.assertTrue(res["import_order"]["code"].startswith("TDK-"))
+        self.assertEqual(res["import_order"]["supplier_name"], "Tồn đầu kỳ (Nội bộ)")
+        self.assertEqual(res["import_order"]["is_opening_stock"], 1)
         self.assertEqual(res["import_order"]["paid_amount"], 0.0)
         self.assertEqual(res["import_order"]["debt_amount"], 0.0)
         self.assertEqual(res["created_medicines"], 1)
         self.assertEqual(res["matched_medicines"], 1)
+
+        _, imp_list = self._req("/api/imports")
+        tdk_row = next(r for r in imp_list if r["id"] == res["import_order"]["id"])
+        self.assertEqual(tdk_row["supplier_name"], "Tồn đầu kỳ (Nội bộ)")
+        self.assertEqual(tdk_row["is_opening_stock"], 1)
 
         # Verify inventory counts & new medicine category
         _, meds = self._req("/api/medicines")
