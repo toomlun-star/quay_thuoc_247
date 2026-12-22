@@ -1857,14 +1857,19 @@ class PharmacySystemTests(unittest.TestCase):
         self.assertEqual(s_f2, 403)
 
         # Sales staff CAN attach a product photo; import_price remains redacted
+        # Staff updates image_url and dosage_guide (allowed), import_price field is NOT exposed
         s_img, img_res = self._req(
             f"/api/medicines/{med_id}/pos-quick",
             method="PUT",
-            body={"image_url": "https://example.com/panadol.jpg"},
+            body={
+                "image_url": "https://example.com/panadol.jpg",
+                "dosage_guide": "Ngày uống 2 lần, sáng 1, tối 1 sau ăn",
+            },
             token=stf_tok,
         )
         self.assertEqual(s_img, 200)
         self.assertEqual(img_res["image_url"], "https://example.com/panadol.jpg")
+        self.assertEqual(img_res["dosage_guide"], "Ngày uống 2 lần, sáng 1, tối 1 sau ăn")
         self.assertIsNone(img_res["default_import_price"])
 
         # Owner updates import_price, sale_price, and data-URL photo without altering multi-lot stock (5 + 8 = 13)
@@ -1971,8 +1976,11 @@ class PharmacySystemTests(unittest.TestCase):
                 self.assertIn("thomcare-print-frame", body)
                 self.assertIn("PRINT_MODAL_IDS", body)
                 self.assertIn("HÓA ĐƠN BÁN LẺ", body)
+                self.assertIn("inv-dosage-line", body)
+                self.assertIn("DOSAGE_PRESETS", body)
             if path == "/":
                 self.assertIn('option value="k80" selected', body)
+                self.assertIn('id="pos-dosage-datalist"', body)
 
 
 if __name__ == "__main__":

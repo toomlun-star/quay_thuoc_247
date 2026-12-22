@@ -20,6 +20,7 @@ const state = {
   posOrders: [],
   activePosOrderIdx: 0,
   nextPosOrderNum: 1,
+  posConsultMode: true,
   activeTab: "overview",
   currentUser: null,
   allStaffAdmin: [],
@@ -569,7 +570,7 @@ function _createEmptyPosOrder() {
     rxCode: "",
     note: "",
     showNoteBox: false,
-    consultMode: false,
+    consultMode: true,
   };
 }
 
@@ -1229,8 +1230,56 @@ function onCartPriceInput(idx, el) {
   updateCartTotals();
 }
 
+const DOSAGE_PRESETS = [
+  "Ngày uống 2 lần, sáng 1, tối 1 sau ăn",
+  "Ngày uống 1 lần, mỗi lần 1 viên sau ăn",
+  "Ngày uống 3 lần, sáng - trưa - tối, mỗi lần 1 viên sau ăn",
+  "Uống trước ăn 30 phút, ngày 2 lần",
+  "Sốt trên 38.5°C uống 1 viên, cách nhau 4-6 giờ",
+  "Pha 1 gói với 100ml nước ấm, uống sau ăn",
+  "Bôi ngoài da ngày 2 lần (sáng - tối)",
+  "Nhỏ mắt/mũi 1-2 giọt/lần, ngày 3 lần",
+  "Ngậm 1 viên mỗi lần, tối đa 4-6 viên/ngày",
+];
+
 function updateCartDosage(idx, val) {
-  if (state.cart[idx]) state.cart[idx].dosage_instruction = val;
+  if (!state.cart[idx]) return;
+  state.cart[idx].dosage_instruction = val;
+  const saveWrap = document.getElementById(`pos-save-dosage-wrap-${idx}`);
+  if (saveWrap) {
+    const medObj = state.medicines.find((x) => x.id === state.cart[idx].medicine_id);
+    const trimmed = String(val || "").trim();
+    const curDefault = String(medObj?.dosage_guide || "").trim();
+    saveWrap.hidden = !trimmed || trimmed === curDefault;
+  }
+}
+
+function pickCartDosagePreset(idx, val) {
+  if (!val || !state.cart[idx]) return;
+  state.cart[idx].dosage_instruction = val;
+  const inp = document.getElementById(`pos-dosage-inp-${idx}`);
+  if (inp) inp.value = val;
+  updateCartDosage(idx, val);
+}
+
+async function saveCartRowDosageGuide(cartIdx) {
+  const it = state.cart[cartIdx];
+  if (!it) return;
+  const dosageGuide = String(it.dosage_instruction || "").trim();
+  if (!dosageGuide) return;
+  try {
+    const updated = await api(`/api/medicines/${it.medicine_id}/pos-quick`, {
+      method: "PUT",
+      body: JSON.stringify({ dosage_guide: dosageGuide }),
+    });
+    const mIdx = state.medicines.findIndex((m) => m.id === updated.id);
+    if (mIdx >= 0) state.medicines[mIdx] = { ...state.medicines[mIdx], ...updated };
+    const saveWrap = document.getElementById(`pos-save-dosage-wrap-${cartIdx}`);
+    if (saveWrap) saveWrap.hidden = true;
+    toast(`Đã lưu liều dùng mặc định cho ${updated.name}`);
+  } catch (err) {
+    toast(err.message, "error");
+  }
 }
 
 function clearCart() {
@@ -1511,15 +1560,33 @@ function renderCart() {
                       <strong>${esc(it.name)}</strong>
                       <div class="muted" style="font-size:11.5px;margin-top:2px;">
                         ${esc(it.sku || "")} · Tồn: ${fmtQty(it.max_stock)} ${esc(it.base_unit)}${costLine}
-                        ${canEditQuick ? ` · <button type="button" class="pos-quick-btn" onclick="openPosQuickMedModal(${it.medicine_id})" title="Sửa giá nhập, giá bán & ảnh thật">✏️ Giá/Ảnh</button>` : ""}
+                        ${canEditQuick ? ` · <button type="button" class="pos-quick-btn" onclick="openPosQuickMedModal(${it.medicine_id})" title="Sửa giá nhập, giá bán, liều dùng & ảnh thật">✏️ Giá/Ảnh</button>` : ""}
                       </div>
                     </div>
                   </div>
                   ${
                     showConsult
-                      ? `<input type="text" class="input" style="margin-top:5px;padding:4px 8px;font-size:12px;"
-                               placeholder="Hướng dẫn liều dùng..." value="${esc(it.dosage_instruction)}"
-                               onchange="updateCartDosage(${idx}, this.value)" />`
+                      ? (() => {
+                          const curDosage = String(it.dosage_instruction || "").trim();
+                          const defDosage = String(medObj.dosage_guide || "").trim();
+                          const showSaveDosage = !!curDosage && curDosage !== defDosage;
+                          return `<div style="display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap;">
+                                    <input type="text" id="pos-dosage-inp-${idx}" list="pos-dosage-datalist" class="input"
+                                           style="flex:1;min-width:165px;padding:4px 8px;font-size:12px;"
+                                           placeholder="💊 Nhập hoặc chọn liều dùng (in lên bill)..." value="${esc(it.dosage_instruction)}"
+                                           oninput="updateCartDosage(${idx}, this.value)"
+                                           onchange="updateCartDosage(${idx}, this.value)" />
+                                    <select class="input" style="width:120px;padding:4px 6px;font-size:11.5px;"
+                                            onchange="pickCartDosagePreset(${idx}, this.value); this.value='';"
+                                            title="Chọn nhanh liều dùng phổ biến">
+                                      <option value="">⚡ Chọn nhanh</option>
+                                      ${DOSAGE_PRESETS.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}
+                                    </select>
+                                    <span id="pos-save-dosage-wrap-${idx}" ${showSaveDosage ? "" : "hidden"}>
+                                      <button type="button" class="pos-save-price-btn" onclick="saveCartRowDosageGuide(${idx})" title="Lưu thành liều dùng mặc định cho thuốc này">💾 Lưu liều</button>
+                                    </span>
+                                  </div>`;
+                        })()
                       : ""
                   }
                 </td>
@@ -1896,6 +1963,14 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       margin-top: 2pt;
     }
     .paper-k80 .inv-med-sub { font-size: 9.2pt; font-weight: 600; }
+    .inv-dosage-line {
+      font-size: 11.5pt;
+      line-height: 1.38;
+      color: #000 !important;
+      font-weight: 700;
+      margin-top: 2pt;
+    }
+    .paper-k80 .inv-dosage-line { font-size: 9.8pt; font-weight: 700; }
     .inv-totals {
       margin-top: 10pt;
       text-align: right;
@@ -2022,7 +2097,8 @@ function _paintInvoiceHtml(order, mode) {
         <td>${idx + 1}</td>
         <td>
           <div class="inv-med-name">${esc(it.medicine_name)}</div>
-          <div class="inv-med-sub">Lô: ${esc(it.batch_no)}${it.batch_expiry_date ? ` · HSD: ${_fmtDateVN(it.batch_expiry_date)}` : ""}${it.dosage_instruction ? ` · 💊 <em>${esc(it.dosage_instruction)}</em>` : ""}</div>
+          <div class="inv-med-sub">Lô: ${esc(it.batch_no)}${it.batch_expiry_date ? ` · HSD: ${_fmtDateVN(it.batch_expiry_date)}` : ""}</div>
+          ${it.dosage_instruction ? `<div class="inv-dosage-line">💊 <strong>Liều dùng:</strong> ${esc(it.dosage_instruction)}</div>` : ""}
         </td>
         <td class="num">
           <strong>${fmtNum(it.sale_qty ?? it.quantity)} ${esc(it.sale_unit || it.unit)}</strong>
@@ -2804,12 +2880,15 @@ function openPosQuickMedModal(medId) {
   if (canSale) document.getElementById("pq-sale-price").value = fmtDots(Math.round(Number(med.default_sale_price || 0)));
 
   document.getElementById("pq-img-url").value = med.image_url || "";
+  const pqDosage = document.getElementById("pq-dosage-guide");
+  if (pqDosage) pqDosage.value = med.dosage_guide || "";
   previewPosQuickImg();
   openModal("modal-pos-quick-med");
 }
 
 function _applyQuickUpdatedMedToState(updated) {
   const idx = state.medicines.findIndex((m) => m.id === updated.id);
+  const prevDosage = idx >= 0 ? String(state.medicines[idx].dosage_guide || "").trim() : "";
   if (idx >= 0) state.medicines[idx] = { ...state.medicines[idx], ...updated };
   state.cart.forEach((it) => {
     if (it.medicine_id === updated.id) {
@@ -2818,6 +2897,10 @@ function _applyQuickUpdatedMedToState(updated) {
       const factor = Number(it.conversion_factor) || 1;
       const divisor = Number(it.conversion_divisor) || 1;
       it.unit_price = Math.round((it.base_sale_price * factor) / divisor);
+      const curItemDosage = String(it.dosage_instruction || "").trim();
+      if (updated.dosage_guide !== undefined && (!curItemDosage || curItemDosage === prevDosage)) {
+        it.dosage_instruction = updated.dosage_guide || "";
+      }
     }
   });
   renderCart();
@@ -2830,7 +2913,10 @@ async function submitPosQuickMed(e) {
   const medId = Number(document.getElementById("pq-med-id").value);
   const canCost = hasPerm("view_cost_profit") && hasPerm("manage_import");
   const canSale = hasPerm("manage_import");
-  const payload = { image_url: document.getElementById("pq-img-url").value.trim() };
+  const payload = {
+    image_url: document.getElementById("pq-img-url").value.trim(),
+    dosage_guide: (document.getElementById("pq-dosage-guide")?.value || "").trim(),
+  };
   if (canCost) payload.import_price = parseMoney(document.getElementById("pq-import-price").value);
   if (canSale) payload.sale_price = parseMoney(document.getElementById("pq-sale-price").value);
   try {
@@ -2840,7 +2926,7 @@ async function submitPosQuickMed(e) {
     });
     _applyQuickUpdatedMedToState(updated);
     closeModal("modal-pos-quick-med");
-    toast(`Đã lưu giá & ảnh cho ${updated.name}`);
+    toast(`Đã lưu thông tin cho ${updated.name}`);
   } catch (err) {
     toast(err.message, "error");
   }
