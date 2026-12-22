@@ -1924,26 +1924,34 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       color: #000;
     }
     .paper-k80 th {
-      font-size: 9.5pt;
+      font-size: 10.5pt;
       font-weight: 800;
-      padding: 4pt 2pt;
+      padding: 4pt 3pt;
       background: #fff !important;
       color: #000 !important;
       border-top: 1pt solid #000;
       border-bottom: 1.2pt solid #000;
+      white-space: normal;
     }
     .paper-k80 td {
-      font-size: 10pt;
+      font-size: 10.5pt;
       font-weight: 600;
-      padding: 4pt 2pt;
+      padding: 4pt 3pt;
       color: #000 !important;
       border-bottom: 0.75pt solid #000;
     }
-    .paper-k80 th:nth-child(1), .paper-k80 td:nth-child(1) { width: 7%; }
-    .paper-k80 th:nth-child(2), .paper-k80 td:nth-child(2) { width: 36%; }
-    .paper-k80 th:nth-child(3), .paper-k80 td:nth-child(3) { width: 17%; white-space: normal; }
-    .paper-k80 th:nth-child(4), .paper-k80 td:nth-child(4) { width: 19%; white-space: normal; }
-    .paper-k80 th:nth-child(5), .paper-k80 td:nth-child(5) { width: 21%; white-space: normal; }
+    .inv-item-top-row {
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    .inv-item-top-row td {
+      border-bottom: none !important;
+      padding-bottom: 1.5pt !important;
+    }
+    .inv-item-val-row td {
+      border-top: none !important;
+      padding-top: 1.5pt !important;
+    }
     th.num, td.num {
       text-align: right;
       white-space: nowrap;
@@ -2136,10 +2144,9 @@ function _paintInvoiceHtml(order, mode) {
           ? `<div class="inv-dosage-line">💊 <strong>Liều dùng:</strong> ......................................</div>`
           : "";
         return `
-      <tr>
-        <td>${idx + 1}</td>
-        <td>
-          <div class="inv-med-name">${esc(it.medicine_name)}</div>
+      <tr class="inv-item-top-row">
+        <td colspan="3">
+          <div class="inv-med-name">${idx + 1}. ${esc(it.medicine_name)}</div>
           <div class="inv-med-sub">Lô: ${esc(it.batch_no)}${it.batch_expiry_date ? ` · HSD: ${_fmtDateVN(it.batch_expiry_date)}` : ""}</div>
           ${dosagePrintHtml}
           <div class="inv-dosage-edit no-print" id="inv-dosage-edit-${it.id}" ${hasDosage ? "hidden" : ""}>
@@ -2154,7 +2161,9 @@ function _paintInvoiceHtml(order, mode) {
             <button type="button" class="btn btn-primary btn-xs" onclick="saveInvoiceItemDosage(${order.id}, ${it.id})">💾 Lưu</button>
           </div>
         </td>
-        <td class="num">
+      </tr>
+      <tr class="inv-item-val-row">
+        <td>
           <strong>${fmtNum(it.sale_qty ?? it.quantity)} ${esc(it.sale_unit || it.unit)}</strong>
           ${
             Number(it.conversion_divisor) > 1
@@ -2203,11 +2212,9 @@ function _paintInvoiceHtml(order, mode) {
     <table>
       <thead>
         <tr>
-          <th style="width:28px;">#</th>
-          <th>Tên thuốc &amp; Cách dùng</th>
-          <th class="num">SL</th>
-          <th class="num">Đơn giá</th>
-          <th class="num">Thành tiền</th>
+          <th style="width:32%;">Tên thuốc / SL</th>
+          <th class="num" style="width:33%;">Đơn giá</th>
+          <th class="num" style="width:35%;">Thành tiền</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>

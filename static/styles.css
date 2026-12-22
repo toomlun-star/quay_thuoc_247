@@ -1184,16 +1184,23 @@ tr:hover td { background: #f8fafc; }
 .invoice-paper.paper-k80 table { table-layout: fixed; width: 100%; }
 .invoice-paper.paper-k80 th,
 .invoice-paper.paper-k80 td {
-  padding: 5px 3px;
+  padding: 5px 4px;
   white-space: normal;
-  font-size: 12.5px;
+  font-size: 13px;
   color: #000;
 }
-.invoice-paper.paper-k80 th:nth-child(1), .invoice-paper.paper-k80 td:nth-child(1) { width: 7%; }
-.invoice-paper.paper-k80 th:nth-child(2), .invoice-paper.paper-k80 td:nth-child(2) { width: 36%; }
-.invoice-paper.paper-k80 th:nth-child(3), .invoice-paper.paper-k80 td:nth-child(3) { width: 17%; }
-.invoice-paper.paper-k80 th:nth-child(4), .invoice-paper.paper-k80 td:nth-child(4) { width: 19%; }
-.invoice-paper.paper-k80 th:nth-child(5), .invoice-paper.paper-k80 td:nth-child(5) { width: 21%; }
+.invoice-paper .inv-item-top-row td {
+  border-bottom: none;
+  padding-bottom: 3px;
+}
+.invoice-paper .inv-item-val-row td {
+  border-top: none;
+  padding-top: 2px;
+  border-bottom: 1px dashed #94a3b8;
+}
+.invoice-paper.paper-k80 .inv-item-val-row td {
+  border-bottom: 1px solid #000;
+}
 .inv-head {
   text-align: center;
   border-bottom: 1.5px dashed #94a3b8;
