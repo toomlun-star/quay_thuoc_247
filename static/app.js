@@ -4794,6 +4794,18 @@ function exportCsv(type) {
   downloadFile(`/api/reports/export?type=${type}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
 }
 
+function exportExcelData(scope = "inventory", useReportDates = false) {
+  const qs = new URLSearchParams({ scope });
+  if (useReportDates) {
+    const start = document.getElementById("rep-start")?.value || "";
+    const end = document.getElementById("rep-end")?.value || "";
+    if (start) qs.set("start", start);
+    if (end) qs.set("end", end);
+  }
+  toast("Đang tạo file Excel (.xlsx)...");
+  downloadFile(`/api/export/excel?${qs.toString()}`);
+}
+
 /* ============================================================================
  * TAB 4: PHÂN TÍCH KINH DOANH
  * ============================================================================ */
@@ -6215,9 +6227,11 @@ function applyUserPermissionsToUi() {
   const addMedBtn = document.getElementById("btn-inv-add-med");
   const goOpBtn = document.getElementById("btn-inv-go-opening");
   const goImpBtn = document.getElementById("btn-inv-go-import");
+  const expAllBtn = document.getElementById("btn-inv-export-all");
   if (addMedBtn) addMedBtn.hidden = !canImport;
   if (goOpBtn) goOpBtn.hidden = !canImport;
   if (goImpBtn) goImpBtn.hidden = !canImport;
+  if (expAllBtn) expAllBtn.hidden = !(canImport || hasPerm("view_reports") || hasPerm("view_finance"));
   const stBalBtn = document.getElementById("btn-st-balance");
   if (stBalBtn) stBalBtn.hidden = !hasPerm("balance_stocktake");
 

@@ -436,6 +436,8 @@
                   </select>
                   <input type="text" id="inv-search" class="input input-sm" placeholder="Tìm thuốc / mã hàng / mã vạch..." oninput="renderInventoryTables()" />
                   <button class="btn btn-secondary btn-sm" onclick="openBarcodeModal()">🏷️ In tem mã vạch</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="exportExcelData('inventory')">📥 Xuất Excel Tồn kho</button>
+                  <button type="button" class="btn btn-emerald btn-sm" id="btn-inv-export-all" onclick="exportExcelData('all', false)">📊 Xuất Excel Toàn bộ</button>
                   <button class="btn btn-secondary btn-sm" id="btn-inv-add-med" onclick="openModal('modal-medicine')">+ Thêm thuốc mới</button>
                   <button class="btn btn-amber btn-sm" id="btn-inv-go-opening" onclick="setInvSubTab('opening-stock')">📊 Đẩy Excel Tồn đầu kỳ</button>
                   <button class="btn btn-primary btn-sm" id="btn-inv-go-import" onclick="setInvSubTab('create-import')">+ Nhập kho</button>
@@ -981,6 +983,7 @@
                 <button class="btn btn-primary btn-sm" onclick="loadReports()">Xem báo cáo</button>
                 <button class="btn btn-secondary btn-sm" onclick="setReportPreset(7)">7 ngày</button>
                 <button class="btn btn-secondary btn-sm" onclick="setReportPreset(30)">30 ngày</button>
+                <button type="button" class="btn btn-emerald btn-sm" onclick="exportExcelData('all', true)">📥 Xuất Excel Toàn bộ (.xlsx)</button>
                 <button class="btn btn-ghost btn-sm" onclick="exportCsv('sales')">⬇ CSV Doanh thu</button>
                 <button class="btn btn-ghost btn-sm" onclick="exportCsv('sales_detail')">⬇ CSV Chi tiết bán</button>
                 <button class="btn btn-ghost btn-sm" onclick="exportCsv('imports_detail')">⬇ CSV Nhập &amp; VAT</button>
@@ -1556,6 +1559,7 @@
             <div class="row-gap wrap">
               <button type="button" class="btn btn-emerald" onclick="openCashbookModal('receipt')">+ Lập Phiếu Thu</button>
               <button type="button" class="btn btn-danger" onclick="openCashbookModal('payment')">+ Lập Phiếu Chi</button>
+              <button type="button" class="btn btn-secondary" onclick="exportExcelData('all', false)">📥 Xuất Excel (.xlsx)</button>
               <button type="button" class="btn btn-secondary" onclick="loadFinanceData()">↻ Tải lại</button>
             </div>
           </div>

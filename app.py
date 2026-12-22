@@ -223,6 +223,35 @@ class PharmacyRequestHandler(BaseHTTPRequestHandler):
                 csv_bytes = services.export_report_csv(conn, r_type, start_d, end_d)
                 fname = f"bao-cao-{r_type}-{time.strftime('%Y%m%d')}.csv"
                 self._send_bytes(csv_bytes, "text/csv; charset=utf-8", filename=fname)
+            elif path == "/api/export/excel":
+                scope = qs.get("scope", ["all"])[0].strip().lower()
+                if scope not in ("inventory", "all"):
+                    scope = "all"
+                perms = user.get("permissions") or {}
+                if scope == "all" and not (
+                    perms.get("view_reports") or perms.get("manage_import") or perms.get("view_finance")
+                ):
+                    self._send_json(
+                        {"error": "Tài khoản của bạn không có quyền xuất toàn bộ dữ liệu Excel."},
+                        HTTPStatus.FORBIDDEN,
+                    )
+                    return
+                start_d = qs.get("start", [None])[0]
+                end_d = qs.get("end", [None])[0]
+                xlsx_bytes = services.export_data_xlsx(
+                    conn,
+                    scope=scope,
+                    permissions=perms,
+                    start_date=start_d,
+                    end_date=end_d,
+                )
+                prefix = "ton-kho-thomcare" if scope == "inventory" else "du-lieu-thomcare"
+                fname = f"{prefix}-{time.strftime('%Y%m%d')}.xlsx"
+                self._send_bytes(
+                    xlsx_bytes,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    filename=fname,
+                )
             elif path == "/api/analytics":
                 self._require_perm(user, "view_analytics", "Tài khoản của bạn không có quyền xem Phân tích kinh doanh.")
                 days = int(qs.get("days", ["30"])[0])
