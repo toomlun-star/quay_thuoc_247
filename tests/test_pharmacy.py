@@ -1897,6 +1897,56 @@ class PharmacySystemTests(unittest.TestCase):
         self.assertEqual(s_a2, 200)
         self.assertFalse(a2["found"])
 
+    def test_37_excel_data_export_and_rbac(self) -> None:
+        import io
+        import zipfile
+        import excel_io
+
+        # Owner exports full workbook (.xlsx)
+        req_all = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/api/export/excel?scope=all",
+            headers={"X-Auth-Token": self.auth_token},
+        )
+        with urllib.request.urlopen(req_all) as resp:
+            self.assertEqual(resp.status, 200)
+            self.assertIn("spreadsheetml.sheet", resp.headers.get("Content-Type", ""))
+            xlsx_all = resp.read()
+        self.assertTrue(xlsx_all.startswith(b"PK"))
+        with zipfile.ZipFile(io.BytesIO(xlsx_all)) as zf:
+            wb_xml = zf.read("xl/workbook.xml").decode("utf-8")
+            for sheet in ("Ton kho hang hoa", "Chi tiet Lo HSD", "Don ban hang", "Phieu nhap kho", "Thu chi - So quy", "Khach hang &amp; NCC"):
+                self.assertIn(sheet, wb_xml)
+
+        parsed_rows = excel_io.read_spreadsheet_rows("ton-kho.xlsx", xlsx_all)
+        self.assertGreater(len(parsed_rows), 1)
+        self.assertIn("Giá nhập (VNĐ)", parsed_rows[0])
+
+        # Staff without view_cost_profit/view_reports/view_finance/manage_import:
+        # - scope=all is forbidden (403)
+        # - scope=inventory succeeds (200) and redacts cost columns
+        s_login, staff_login = self._req(
+            "/api/auth/login",
+            method="POST",
+            body={"username": "phuong", "pin": TEST_STAFF_PIN},
+            token="",
+        )
+        self.assertEqual(s_login, 200)
+        staff_token = staff_login["token"]
+
+        s_staff_all, _ = self._req("/api/export/excel?scope=all", token=staff_token)
+        self.assertEqual(s_staff_all, 403)
+
+        req_staff_inv = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/api/export/excel?scope=inventory",
+            headers={"X-Auth-Token": staff_token},
+        )
+        with urllib.request.urlopen(req_staff_inv) as resp:
+            self.assertEqual(resp.status, 200)
+            xlsx_staff = resp.read()
+        staff_rows = excel_io.read_spreadsheet_rows("ton-kho-nv.xlsx", xlsx_staff)
+        self.assertNotIn("Giá nhập (VNĐ)", staff_rows[0])
+        self.assertNotIn("Trị giá tồn vốn (VNĐ)", staff_rows[0])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

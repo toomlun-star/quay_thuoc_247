@@ -38,6 +38,19 @@ def excel_serial_to_date(serial: float) -> date:
     return _EXCEL_EPOCH + timedelta(days=int(round(serial)))
 
 
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_SHEET_INVALID_RE = re.compile(r'[\\/?*\[\]:]')
+
+
+def _clean_xml_text(text: Any) -> str:
+    return _CONTROL_CHARS_RE.sub("", str(text or ""))
+
+
+def _clean_sheet_name(name: str, idx: int) -> str:
+    cleaned = _SHEET_INVALID_RE.sub("-", _clean_xml_text(name).strip())[:31].strip()
+    return cleaned or f"Sheet{idx}"
+
+
 def build_xlsx_workbook(sheets: list[tuple[str, list[list[Any]], list[int] | None]]) -> bytes:
     """Create a valid multi-sheet .xlsx binary workbook using Python stdlib only.
 
@@ -48,10 +61,11 @@ def build_xlsx_workbook(sheets: list[tuple[str, list[list[Any]], list[int] | Non
     shared_idx: dict[str, int] = {}
 
     def _intern(text: str) -> int:
-        if text not in shared_idx:
-            shared_idx[text] = len(shared_strings)
-            shared_strings.append(text)
-        return shared_idx[text]
+        clean = _clean_xml_text(text)
+        if clean not in shared_idx:
+            shared_idx[clean] = len(shared_strings)
+            shared_strings.append(clean)
+        return shared_idx[clean]
 
     sheet_xmls: list[bytes] = []
     for _, rows, col_widths in sheets:
@@ -120,7 +134,7 @@ def build_xlsx_workbook(sheets: list[tuple[str, list[list[Any]], list[int] | Non
     ).encode("utf-8")
 
     wb_sheets = "".join(
-        f'<sheet name="{xml_escape(name[:31])}" sheetId="{idx}" r:id="rId{idx}"/>'
+        f'<sheet name="{xml_escape(_clean_sheet_name(name, idx))}" sheetId="{idx}" r:id="rId{idx}"/>'
         for idx, (name, _, _) in enumerate(sheets, start=1)
     )
     workbook_xml = (

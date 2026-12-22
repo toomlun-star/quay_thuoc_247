@@ -4427,6 +4427,13 @@ def normalize_unit(raw_unit: Any, default: str = "Cái") -> str:
 
 
 VALID_PRODUCT_TYPES = ("rx", "otc", "tpcn", "cosmetic", "supply")
+PRODUCT_TYPE_LABELS = {
+    "rx": "Thuốc kê đơn (Rx)",
+    "otc": "Thuốc không kê đơn",
+    "tpcn": "Thực phẩm chức năng",
+    "cosmetic": "Dược mỹ phẩm",
+    "supply": "Vật tư y tế",
+}
 
 
 def _compile_keywords(keywords: tuple[str, ...]) -> re.Pattern[str]:
@@ -5531,3 +5538,205 @@ def update_medicine_opening_stock(
     if not items:
         items = [m for m in list_medicines_with_stock(conn, "") if m["id"] == med_id]
     return items[0]
+
+
+def export_data_xlsx(
+    conn: sqlite3.Connection,
+    *,
+    scope: str = "all",
+    permissions: dict[str, Any] | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> bytes:
+    """Export inventory, batch expiry lots, orders, cashbook, and CRM contacts to a multi-sheet .xlsx workbook."""
+    perms = permissions or {}
+    can_cost = bool(perms.get("view_cost_profit", True))
+    can_reports = bool(perms.get("view_reports", True))
+    can_import = bool(perms.get("manage_import", True))
+    can_finance = bool(perms.get("view_finance", True))
+
+    meds = list_medicines_with_stock(conn, "")
+    med_headers = [
+        "Mã hàng", "Mã vạch", "Tên hàng hóa", "Hoạt chất", "Loại SP", "Nhóm thuốc",
+        "ĐVT", "Tồn hợp lệ", "Tổng tồn", "Định mức",
+    ]
+    if can_cost:
+        med_headers.append("Giá nhập (VNĐ)")
+    med_headers.append("Giá bán lẻ (VNĐ)")
+    if can_cost:
+        med_headers.append("Trị giá tồn vốn (VNĐ)")
+    med_headers.extend(["Trị giá bán dự kiến (VNĐ)", "HSD gần nhất", "Trạng thái kho", "Link hình ảnh"])
+
+    med_rows: list[list[Any]] = [med_headers]
+    med_widths = [12, 16, 34, 24, 18, 22, 10, 12, 12, 12]
+    if can_cost:
+        med_widths.append(16)
+    med_widths.append(16)
+    if can_cost:
+        med_widths.append(18)
+    med_widths.extend([20, 14, 14, 32])
+
+    status_vn = {"ok": "Đủ hàng", "low": "Sắp hết", "out": "Hết hàng"}
+    for m in meds:
+        valid_qty = float(m.get("valid_stock") or 0)
+        total_qty = float(m.get("total_stock") or 0)
+        imp_p = round(float(m.get("default_import_price") or 0), 2)
+        sale_p = round(float(m.get("default_sale_price") or 0), 2)
+        ptype_label = PRODUCT_TYPE_LABELS.get(str(m.get("product_type") or "otc"), "Không kê đơn")
+        row: list[Any] = [
+            m.get("sku") or "",
+            m.get("barcode") or "",
+            m.get("name") or "",
+            m.get("active_ingredient") or "",
+            ptype_label,
+            m.get("category") or "",
+            m.get("unit") or "",
+            int(valid_qty) if valid_qty.is_integer() else round(valid_qty, 2),
+            int(total_qty) if total_qty.is_integer() else round(total_qty, 2),
+            int(m.get("min_stock") or 0),
+        ]
+        if can_cost:
+            row.append(imp_p)
+        row.append(sale_p)
+        if can_cost:
+            row.append(round(valid_qty * imp_p))
+        row.extend([
+            round(valid_qty * sale_p),
+            m.get("nearest_expiry") or "",
+            status_vn.get(str(m.get("stock_status") or ""), "—"),
+            "" if str(m.get("image_url") or "").startswith("data:") else (m.get("image_url") or ""),
+        ])
+        med_rows.append(row)
+
+    # Sheet 2: Batches & Expiry
+    batch_headers = ["Mã hàng", "Tên hàng hóa", "ĐVT", "Số lô", "Hạn sử dụng", "SL ban đầu", "SL còn lại"]
+    batch_widths = [12, 34, 10, 16, 14, 12, 12]
+    if can_cost:
+        batch_headers.append("Giá nhập lô (VNĐ)")
+        batch_widths.append(16)
+    batch_headers.extend(["Giá bán lẻ (VNĐ)", "Trạng thái HSD"])
+    batch_widths.extend([16, 16])
+
+    batch_rows: list[list[Any]] = [batch_headers]
+    today_s = _today().strftime("%Y-%m-%d")
+    warn_60 = (_today() + timedelta(days=60)).strftime("%Y-%m-%d")
+    for b in conn.execute(
+        """SELECT b.*, m.sku, m.name AS medicine_name, m.unit
+           FROM batches b JOIN medicines m ON m.id = b.medicine_id
+           ORDER BY m.sku ASC, b.expiry_date ASC, b.id ASC"""
+    ).fetchall():
+        exp = str(b["expiry_date"] or "")
+        exp_state = "Hết hạn" if exp and exp < today_s else ("Cận date (<=60 ngày)" if exp and exp <= warn_60 else "Còn hạn")
+        b_row: list[Any] = [
+            b["sku"] or "",
+            b["medicine_name"] or "",
+            b["unit"] or "",
+            b["batch_no"] or "",
+            exp,
+            b["quantity_initial"],
+            b["quantity_remaining"],
+        ]
+        if can_cost:
+            b_row.append(round(float(b["import_price"] or 0), 2))
+        b_row.extend([round(float(b["sale_price"] or 0), 2), exp_state])
+        batch_rows.append(b_row)
+
+    sheets: list[tuple[str, list[list[Any]], list[int] | None]] = [
+        ("Ton kho hang hoa", med_rows, med_widths),
+        ("Chi tiet Lo HSD", batch_rows, batch_widths),
+    ]
+
+    if scope == "all":
+        s_date = start_date.strip() if start_date and start_date.strip() else None
+        e_date = end_date.strip() if end_date and end_date.strip() else None
+
+        if can_reports or can_cost:
+            sale_headers = ["Mã đơn", "Ngày bán", "Khách hàng", "SĐT", "Nhân viên", "PT thanh toán", "Tổng tiền", "Đã thu", "Còn nợ"]
+            sale_widths = [18, 12, 24, 14, 18, 15, 15, 15, 15]
+            if can_cost:
+                sale_headers.extend(["Giá vốn", "Lợi nhuận gộp"])
+                sale_widths.extend([15, 15])
+            sale_headers.extend(["Trạng thái", "Ghi chú"])
+            sale_widths.extend([14, 28])
+
+            sale_rows: list[list[Any]] = [sale_headers]
+            sql = "SELECT * FROM sale_orders WHERE 1=1"
+            params: list[Any] = []
+            if s_date:
+                sql += " AND sale_date >= ?"
+                params.append(s_date)
+            if e_date:
+                sql += " AND sale_date <= ?"
+                params.append(e_date)
+            sql += " ORDER BY sale_date DESC, id DESC"
+            for o in conn.execute(sql, params).fetchall():
+                sr: list[Any] = [
+                    o["code"], o["sale_date"], o["customer_name"] or "Khách lẻ", o["customer_phone"] or "",
+                    o["staff_name"] or "", o["payment_method"] or "",
+                    round(float(o["total_amount"] or 0)), round(float(o["paid_amount"] or 0)), round(float(o["debt_amount"] or 0)),
+                ]
+                if can_cost:
+                    cost_v = round(float(o["total_cost"] or 0))
+                    sr.extend([cost_v, round(float(o["total_amount"] or 0) - cost_v)])
+                sr.extend([o["status"] or "", o["note"] or ""])
+                sale_rows.append(sr)
+            sheets.append(("Don ban hang", sale_rows, sale_widths))
+
+        if can_import:
+            imp_rows: list[list[Any]] = [[
+                "Mã phiếu", "Số hóa đơn", "Ngày nhập", "Nhà cung cấp", "Tổng tiền", "Đã trả", "Còn nợ", "Người lập", "Ghi chú",
+            ]]
+            sql = """SELECT i.*, s.name AS supplier_name FROM import_orders i
+                     LEFT JOIN suppliers s ON s.id = i.supplier_id WHERE 1=1"""
+            params = []
+            if s_date:
+                sql += " AND i.import_date >= ?"
+                params.append(s_date)
+            if e_date:
+                sql += " AND i.import_date <= ?"
+                params.append(e_date)
+            sql += " ORDER BY i.import_date DESC, i.id DESC"
+            for io_row in conn.execute(sql, params).fetchall():
+                imp_rows.append([
+                    io_row["code"], io_row["invoice_no"] or "", io_row["import_date"],
+                    io_row["supplier_name"] or "Tồn đầu kỳ / Nội bộ",
+                    round(float(io_row["total_amount"] or 0)), round(float(io_row["paid_amount"] or 0)),
+                    round(float(io_row["debt_amount"] or 0)), io_row["staff_name"] or "", io_row["note"] or "",
+                ])
+            sheets.append(("Phieu nhap kho", imp_rows, [18, 16, 12, 26, 16, 15, 15, 18, 36]))
+
+        if can_finance:
+            fin_rows: list[list[Any]] = [[
+                "Mã phiếu", "Ngày", "Loại", "Danh mục", "Đối tượng", "Số tiền", "PT thanh toán", "Người lập", "Ghi chú",
+            ]]
+            sql = "SELECT * FROM cashbook_entries WHERE 1=1"
+            params = []
+            if s_date:
+                sql += " AND entry_date >= ?"
+                params.append(s_date)
+            if e_date:
+                sql += " AND entry_date <= ?"
+                params.append(e_date)
+            sql += " ORDER BY entry_date DESC, id DESC"
+            for cb in conn.execute(sql, params).fetchall():
+                fin_rows.append([
+                    cb["code"], cb["entry_date"], "Thu (+)" if cb["entry_type"] == "receipt" else "Chi (-)",
+                    cb["category"] or "", cb["target_name"] or "", round(float(cb["amount"] or 0)),
+                    cb["payment_method"] or "", cb["staff_name"] or "", cb["note"] or "",
+                ])
+            sheets.append(("Thu chi - So quy", fin_rows, [18, 12, 10, 22, 24, 15, 15, 18, 34]))
+
+        contact_rows: list[list[Any]] = [["Phân loại", "Tên", "Điện thoại", "Chi tiết / Hạng", "Điểm / Công nợ / Ghi chú"]]
+        for cust in conn.execute("SELECT * FROM customers ORDER BY id ASC").fetchall():
+            contact_rows.append([
+                "Khách hàng", cust["name"], cust["phone"] or "", cust["tier"] or "",
+                f"Điểm: {int(cust['points'] or 0)} | {cust['health_note'] or ''}".strip(" |"),
+            ])
+        for sup in conn.execute("SELECT * FROM suppliers ORDER BY id ASC").fetchall():
+            contact_rows.append([
+                "Nhà cung cấp", sup["name"], sup["phone"] or "", sup["rep_name"] or "",
+                sup["address"] or "",
+            ])
+        sheets.append(("Khach hang & NCC", contact_rows, [16, 28, 16, 20, 34]))
+
+    return _excel.build_xlsx_workbook(sheets)
