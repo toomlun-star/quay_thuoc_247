@@ -1970,6 +1970,10 @@ class PharmacySystemTests(unittest.TestCase):
                 self.assertIn("function printAreaInIframe(", body)
                 self.assertIn("thomcare-print-frame", body)
                 self.assertIn("PRINT_MODAL_IDS", body)
+                self.assertIn("k80-items-table", body)
+                self.assertIn("PHIẾU TÍNH TIỀN", body)
+            if path == "/":
+                self.assertIn('option value="k80" selected', body)
 
 
 if __name__ == "__main__":
