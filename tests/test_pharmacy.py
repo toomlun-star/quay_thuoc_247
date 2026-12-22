@@ -2009,6 +2009,29 @@ class PharmacySystemTests(unittest.TestCase):
         target = [m for m in meds_after if m["id"] == med["id"]][0]
         self.assertEqual(target["dosage_guide"], "Hòa tan 1 viên vào nước, uống cách nhau 4-6 giờ")
 
+    def test_40_leaflet_dosage_guide_inference_and_seed(self) -> None:
+        import dosage_guides
+
+        self.assertIn("Pha tan 1 viên", dosage_guides.infer_dosage_guide("Efferalgan 500mg viên sủi", "Giảm đau - Hạ sốt", "otc", "Viên"))
+        self.assertIn("Đặt hậu môn", dosage_guides.infer_dosage_guide("Efferalgan 150mg viên đặt hộp 10 viên", "Giảm đau - Hạ sốt", "otc", "Viên"))
+        self.assertIn("5 lần/ngày", dosage_guides.infer_dosage_guide("Acypes 800 ( Acyclovir 800mg )", "Kháng virus", "rx", "Viên"))
+        self.assertIn("Đặt sâu", dosage_guides.infer_dosage_guide("Canesten 6Viên", "Kháng nấm", "rx", "Viên"))
+        self.assertIn("2-3 lần/ngày", dosage_guides.infer_dosage_guide("Gel giảm sẹo Urgo 7g", "Vật tư y tế", "supply", "Tuýp"))
+
+        s_c, created = self._req(
+            "/api/medicines",
+            method="POST",
+            body={
+                "sku": "EFFE500T",
+                "name": "Efferalgan 500mg viên sủi test",
+                "category": "Giảm đau - Hạ sốt",
+                "unit": "Viên",
+                "default_sale_price": 5000,
+            },
+        )
+        self.assertEqual(s_c, 201)
+        self.assertIn("Pha tan 1 viên", created["dosage_guide"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

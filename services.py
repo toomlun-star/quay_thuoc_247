@@ -18,6 +18,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 import db as _db
+import dosage_guides as _dosage
 import excel_io as _excel
 
 
@@ -453,6 +454,11 @@ def create_medicine(conn: sqlite3.Connection, data: dict[str, Any]) -> dict[str,
     if image_url and not (image_url.startswith("data:image/") or image_url.startswith("http://") or image_url.startswith("https://") or image_url.startswith("/")):
         raise ValueError("Đường dẫn ảnh không hợp lệ.")
 
+    cat_val = (data.get("category") or "Thuốc khác").strip()
+    dosage_guide = (data.get("dosage_guide") or "").strip()
+    if not dosage_guide:
+        dosage_guide = _dosage.infer_dosage_guide(name, cat_val, raw_type, unit)
+
     cur = conn.execute(
         """INSERT INTO medicines (
             sku, barcode, name, active_ingredient, category, unit, import_unit, conversion_factor, is_rx, product_type, is_chronic,
@@ -463,7 +469,7 @@ def create_medicine(conn: sqlite3.Connection, data: dict[str, Any]) -> dict[str,
             barcode or None,
             name,
             (data.get("active_ingredient") or "").strip(),
-            (data.get("category") or "Thuốc khác").strip(),
+            cat_val,
             unit,
             import_unit,
             conversion_factor,
@@ -474,7 +480,7 @@ def create_medicine(conn: sqlite3.Connection, data: dict[str, Any]) -> dict[str,
             int(data.get("min_stock") or 10),
             float(data.get("default_import_price") or 0),
             float(data.get("default_sale_price") or 0),
-            (data.get("dosage_guide") or "").strip(),
+            dosage_guide,
             image_url,
             _now_str(),
         ),
@@ -483,12 +489,37 @@ def create_medicine(conn: sqlite3.Connection, data: dict[str, Any]) -> dict[str,
     if not barcode:
         import db as _db
         conn.execute("UPDATE medicines SET barcode = ? WHERE id = ?", (_db.generate_ean13(med_id), med_id))
-    cat_val = (data.get("category") or "Thuốc khác").strip()
     if cat_val:
         conn.execute("INSERT OR IGNORE INTO medicine_categories (name, created_at) VALUES (?, ?)", (cat_val, _now_str()))
     conn.commit()
     row = conn.execute("SELECT * FROM medicines WHERE id = ?", (med_id,)).fetchone()
     return dict(row)
+
+
+def populate_missing_dosage_guides(conn: sqlite3.Connection) -> dict[str, int]:
+    """Populate blank medicines.dosage_guide entries using Vietnamese leaflet rules without overwriting custom values."""
+    rows = conn.execute(
+        "SELECT id, name, category, product_type, unit, dosage_guide FROM medicines"
+    ).fetchall()
+    updated = 0
+    try:
+        conn.execute("BEGIN")
+        for r in rows:
+            if (r["dosage_guide"] or "").strip():
+                continue
+            guide = _dosage.infer_dosage_guide(
+                r["name"] or "",
+                r["category"] or "",
+                r["product_type"] or "otc",
+                r["unit"] or "",
+            )
+            conn.execute("UPDATE medicines SET dosage_guide = ? WHERE id = ?", (guide, r["id"]))
+            updated += 1
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    return {"total": len(rows), "updated": updated}
 
 
 def list_medicine_categories(conn: sqlite3.Connection) -> list[dict[str, Any]]:
