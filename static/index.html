@@ -2677,10 +2677,16 @@
 
   <!-- MODAL: PRINT INVOICE / ORDER DETAIL -->
   <div class="modal-backdrop" id="modal-invoice" hidden>
-    <div class="modal">
-      <div class="modal-header no-print">
+    <div class="modal modal-invoice-wide">
+      <div class="modal-header no-print" style="gap:10px;flex-wrap:wrap;">
         <h3 id="modal-print-title">🧾 Hóa đơn bán lẻ &amp; Hướng dẫn sử dụng thuốc</h3>
-        <button class="modal-close" onclick="closeModal('modal-invoice')">✕</button>
+        <div class="row-gap">
+          <select id="inv-paper-size" class="input input-sm" onchange="onInvoicePaperSizeChange()" style="min-width:170px;">
+            <option value="a4" selected>📄 Khổ A4 / A5 (Chữ to rõ)</option>
+            <option value="k80">🧾 Khổ K80 (Máy in bill)</option>
+          </select>
+          <button class="modal-close" onclick="closeModal('modal-invoice')">✕</button>
+        </div>
       </div>
       <div id="invoice-print-area" class="invoice-paper"></div>
       <div class="modal-footer no-print">
@@ -2692,13 +2698,14 @@
 
   <!-- MODAL: IMPORT DETAIL -->
   <div class="modal-backdrop" id="modal-import-detail" hidden>
-    <div class="modal">
-      <div class="modal-header">
+    <div class="modal modal-invoice-wide">
+      <div class="modal-header no-print">
         <h3>📦 Chi tiết phiếu nhập kho</h3>
         <button class="modal-close" onclick="closeModal('modal-import-detail')">✕</button>
       </div>
-      <div id="import-detail-body"></div>
-      <div class="modal-footer">
+      <div id="import-detail-body" class="invoice-paper"></div>
+      <div class="modal-footer no-print">
+        <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ In phiếu nhập</button>
         <button class="btn btn-secondary" onclick="closeModal('modal-import-detail')">Đóng</button>
       </div>
     </div>
@@ -2722,9 +2729,9 @@
             <button type="button" class="btn btn-ghost btn-xs" onclick="restoreAllBarcodeQty()">Đặt theo SL nhập</button>
             <label class="checkbox-label"><input type="checkbox" id="bc-show-price" checked onchange="renderBarcodePreview()" /> Hiện giá bán</label>
             <label class="checkbox-label"><input type="checkbox" id="bc-show-lot" checked onchange="renderBarcodePreview()" /> Hiện Lô &amp; HSD</label>
-            <select id="bc-cols" class="input input-sm" style="min-width:130px;" onchange="renderBarcodePreview()">
+            <select id="bc-cols" class="input input-sm" style="min-width:150px;" onchange="renderBarcodePreview()">
+              <option value="2" selected>2 tem / hàng (Chữ to rõ)</option>
               <option value="3">3 tem / hàng (A4)</option>
-              <option value="2">2 tem / hàng (In tem)</option>
             </select>
           </div>
         </div>
