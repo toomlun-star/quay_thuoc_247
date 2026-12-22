@@ -1778,7 +1778,7 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       width: 68mm;
       max-width: 100%;
       margin: 0 auto;
-      font-size: 11.5pt;
+      font-size: 11pt;
       font-weight: 600;
       line-height: 1.45;
       color: #000 !important;
@@ -1788,11 +1788,6 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       border-bottom: 1.2pt dashed #000;
       padding-bottom: 8pt;
       margin-bottom: 10pt;
-    }
-    .paper-k80 .inv-head {
-      border-bottom: none;
-      padding-bottom: 2pt;
-      margin-bottom: 6pt;
     }
     .inv-head h2 {
       margin: 0 0 3pt;
@@ -1807,86 +1802,14 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       line-height: 1.45;
       color: #000 !important;
     }
-    .paper-k80 .inv-meta-line { font-size: 10.5pt; font-weight: 600; }
+    .paper-k80 .inv-meta-line { font-size: 10pt; font-weight: 600; }
     .inv-title {
       margin-top: 6pt;
       font-size: 15pt;
       font-weight: 800;
       color: #000 !important;
     }
-    .paper-k80 .inv-title { font-size: 13pt; margin-top: 5pt; }
-    .inv-code-line {
-      font-size: 11.5pt;
-      font-weight: 700;
-      color: #000 !important;
-      margin-top: 2pt;
-    }
-    .k80-info-list {
-      margin-bottom: 7pt;
-      font-size: 11pt;
-      font-weight: 600;
-      line-height: 1.45;
-      color: #000 !important;
-    }
-    .k80-items-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 4pt 0 7pt;
-      border: 1.1pt solid #000;
-    }
-    .paper-k80 .k80-items-table th {
-      background: #fff !important;
-      color: #000 !important;
-      font-size: 11pt;
-      font-weight: 800;
-      text-align: center;
-      padding: 4pt 4pt;
-      border: 1pt solid #000;
-    }
-    .paper-k80 .k80-items-table td {
-      color: #000 !important;
-      font-size: 11pt;
-      font-weight: 600;
-      padding: 4pt 4pt;
-      border: 0.9pt solid #000;
-      white-space: normal;
-    }
-    .k80-summary { margin-top: 4pt; color: #000 !important; }
-    .k80-summary-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 6pt;
-      font-size: 11pt;
-      font-weight: 600;
-      line-height: 1.5;
-      color: #000 !important;
-    }
-    .k80-summary-row.k80-grand {
-      font-size: 13.5pt;
-      font-weight: 800;
-      margin: 2pt 0;
-    }
-    .k80-qr-block {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6pt;
-      margin-top: 8pt;
-      font-size: 10pt;
-      font-weight: 600;
-    }
-    .k80-qr-block img {
-      width: 24mm;
-      height: 24mm;
-      object-fit: contain;
-      border: 0.75pt solid #000;
-      flex-shrink: 0;
-    }
-    .k80-dash-sep {
-      border-top: 1.2pt dashed #000;
-      margin: 8pt 0 5pt;
-    }
+    .paper-k80 .inv-title { font-size: 12pt; margin-top: 5pt; }
     .inv-info-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1895,12 +1818,22 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       font-size: 12pt;
       line-height: 1.5;
     }
+    .paper-k80 .inv-info-grid {
+      grid-template-columns: 1fr;
+      gap: 2pt;
+      font-size: 10.5pt;
+      font-weight: 600;
+    }
     .inv-info-grid > div { min-width: 0; word-break: break-word; }
     table {
       width: 100%;
       border-collapse: collapse;
       margin-top: 4pt;
       table-layout: auto;
+    }
+    .paper-k80 table {
+      table-layout: fixed;
+      width: 100%;
     }
     th {
       font-size: 11.5pt;
@@ -1922,6 +1855,27 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       word-break: break-word;
       color: #000;
     }
+    .paper-k80 th {
+      font-size: 9.5pt;
+      font-weight: 800;
+      padding: 4pt 2pt;
+      background: #fff !important;
+      color: #000 !important;
+      border-top: 1pt solid #000;
+      border-bottom: 1.2pt solid #000;
+    }
+    .paper-k80 td {
+      font-size: 10pt;
+      font-weight: 600;
+      padding: 4pt 2pt;
+      color: #000 !important;
+      border-bottom: 0.75pt solid #000;
+    }
+    .paper-k80 th:nth-child(1), .paper-k80 td:nth-child(1) { width: 7%; }
+    .paper-k80 th:nth-child(2), .paper-k80 td:nth-child(2) { width: 36%; }
+    .paper-k80 th:nth-child(3), .paper-k80 td:nth-child(3) { width: 17%; white-space: normal; }
+    .paper-k80 th:nth-child(4), .paper-k80 td:nth-child(4) { width: 19%; white-space: normal; }
+    .paper-k80 th:nth-child(5), .paper-k80 td:nth-child(5) { width: 21%; white-space: normal; }
     th.num, td.num {
       text-align: right;
       white-space: nowrap;
@@ -1934,14 +1888,14 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       color: #000 !important;
       line-height: 1.35;
     }
-    .paper-k80 .inv-med-name { font-size: 11pt; font-weight: 700; }
+    .paper-k80 .inv-med-name { font-size: 10.5pt; font-weight: 700; }
     .inv-med-sub {
       font-size: 11pt;
       line-height: 1.35;
       color: #000 !important;
       margin-top: 2pt;
     }
-    .paper-k80 .inv-med-sub { font-size: 10pt; font-weight: 600; }
+    .paper-k80 .inv-med-sub { font-size: 9.2pt; font-weight: 600; }
     .inv-totals {
       margin-top: 10pt;
       text-align: right;
@@ -1949,12 +1903,14 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       line-height: 1.65;
       color: #000 !important;
     }
+    .paper-k80 .inv-totals { font-size: 10.5pt; font-weight: 600; }
     .inv-grand-total {
       font-size: 16pt;
       font-weight: 800;
       color: #000 !important;
       margin-top: 3pt;
     }
+    .paper-k80 .inv-grand-total { font-size: 13pt; }
     .inv-footer {
       text-align: center;
       margin-top: 10pt;
@@ -1965,7 +1921,7 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
       color: #000 !important;
       font-weight: 600;
     }
-    .paper-k80 .inv-footer { border-top: none; margin-top: 0; padding-top: 0; font-size: 10.5pt; font-weight: 700; }
+    .paper-k80 .inv-footer { font-size: 9.5pt; }
     .badge {
       display: inline-block;
       padding: 1pt 5pt;
@@ -2039,7 +1995,7 @@ function printAreaInIframe(areaId, docTitle, opts = {}) {
 
 function printInvoiceModal() {
   const mode = document.getElementById("inv-paper-size")?.value === "a4" ? "a4" : "k80";
-  printAreaInIframe("invoice-print-area", "Phiếu tính tiền - ThơmCare", { mode });
+  printAreaInIframe("invoice-print-area", "Hóa đơn bán lẻ - ThơmCare", { mode });
 }
 
 function printImportDetailModal() {
@@ -2058,85 +2014,7 @@ function _paintInvoiceHtml(order, mode) {
   if (!area) return;
   area.classList.toggle("paper-k80", mode === "k80");
 
-  if (mode === "k80") {
-    const totalQty = order.items.reduce((acc, it) => acc + Number(it.sale_qty ?? it.quantity ?? 0), 0);
-    const k80Rows = order.items
-      .map((it) => {
-        const expText = it.batch_expiry_date ? ` - ${_fmtDateVN(it.batch_expiry_date)}` : "";
-        const lotText = it.batch_no ? ` - ${it.batch_no}` : "";
-        const unitQty = `${fmtNum(it.sale_qty ?? it.quantity)} ${esc(it.sale_unit || it.unit)}`;
-        return `
-        <tr class="k80-item-name-row">
-          <td colspan="3">
-            <div class="inv-med-name">${esc(it.medicine_name)}${esc(lotText)}${esc(expText)}</div>
-            ${it.dosage_instruction ? `<div class="inv-med-sub">💊 ${esc(it.dosage_instruction)}</div>` : ""}
-          </td>
-        </tr>
-        <tr class="k80-item-val-row">
-          <td>${unitQty}</td>
-          <td class="num">${fmtDots(it.unit_price)}</td>
-          <td class="num"><strong>${fmtDots(it.subtotal)}</strong></td>
-        </tr>`;
-      })
-      .join("");
-
-    const paidShown = Number(order.debt_amount) > 0 ? Number(order.paid_amount) : Number(order.total_amount);
-    const qrUrl = bank ? _buildVietQrUrl(bank, qrAmt, `Thanh toan ${order.code}`) : "";
-    area.innerHTML = `
-      <div class="inv-head">
-        <h2>${esc(cfg.pharmacy_name.toUpperCase())}</h2>
-        ${cfg.address ? `<div class="inv-meta-line">${esc(cfg.address)}</div>` : ""}
-        <div class="inv-meta-line">SĐT: <strong>${esc(cfg.hotline)}</strong></div>
-        <div class="inv-title">PHIẾU TÍNH TIỀN</div>
-        <div class="inv-code-line">Số: ${esc(order.code)} ${order.status === "cancelled" ? `<span class="badge">Đã hủy</span>` : ""}</div>
-      </div>
-      <div class="k80-info-list">
-        <div><strong>Ngày:</strong> ${esc(order.sale_date)}</div>
-        <div><strong>Thu ngân:</strong> ${esc(order.staff_name)}</div>
-        <div><strong>KH:</strong> ${esc(order.customer_name || "Khách lẻ")}${order.customer_phone ? ` · ${esc(order.customer_phone)}` : ""}</div>
-        ${order.prescription_code ? `<div><strong>Mã đơn Rx:</strong> ${esc(order.prescription_code)}</div>` : ""}
-      </div>
-      <table class="k80-items-table">
-        <thead>
-          <tr>
-            <th style="width:28%;">SL</th>
-            <th style="width:36%;">ĐG</th>
-            <th style="width:36%;">TT</th>
-          </tr>
-        </thead>
-        <tbody>${k80Rows}</tbody>
-      </table>
-      <div class="k80-summary">
-        <div class="k80-summary-row"><span><strong>Tổng số lượng:</strong></span><span><strong>${fmtNum(totalQty)}</strong></span></div>
-        <div class="k80-summary-row"><span>Tiền hàng</span><span>${fmtDots(order.subtotal)}</span></div>
-        ${order.discount_amount > 0 ? `<div class="k80-summary-row"><span>Giảm giá / Đổi điểm</span><span>-${fmtDots(order.discount_amount)}</span></div>` : ""}
-        <div class="k80-summary-row k80-grand"><span>Tổng thanh toán</span><span>${fmtDots(order.total_amount)}</span></div>
-        <div class="k80-summary-row"><span>${esc(order.payment_method)}</span><span>${fmtDots(paidShown)}</span></div>
-        ${Number(order.debt_amount) > 0 ? `<div class="k80-summary-row"><span><strong>Còn nợ</strong></span><span><strong>${fmtDots(order.debt_amount)}</strong></span></div>` : ""}
-        ${order.points_earned > 0 ? `<div class="k80-summary-row"><span>Điểm tích lũy</span><span>+${order.points_earned} điểm</span></div>` : ""}
-      </div>
-      ${order.note ? `<div style="margin-top:6px;font-size:12.5px;font-weight:600;color:#000;">📝 ${esc(order.note)}</div>` : ""}
-      ${
-        bank
-          ? `<div class="k80-qr-block">
-               <div style="flex:1;min-width:0;line-height:1.4;color:#000;">
-                 <div><strong>CK ${esc(bank.bankShort)}:</strong> ${esc(bank.accountNo)}</div>
-                 <div>Chủ TK: ${esc(bank.accountName)}</div>
-                 <div class="no-print" style="margin-top:4px;"><button type="button" class="btn btn-primary btn-xs" onclick="openBankQrModal('${esc(bank.key)}', ${Number(qrAmt) || 0}, '${esc("Thanh toan " + order.code)}')">🔍 Phóng to QR</button></div>
-               </div>
-               <img src="${esc(qrUrl)}" alt="QR Chuyển khoản" />
-             </div>`
-          : ""
-      }
-      <div class="k80-dash-sep"></div>
-      <div class="inv-footer">
-        <div>Trân trọng cảm ơn!</div>
-        <div style="font-size:11.5px;margin-top:2px;">${esc(cfg.receipt_footer)} · Zalo: ${esc(cfg.hotline)}</div>
-      </div>
-    `;
-    return;
-  }
-
+  const useShortMoney = mode === "k80";
   const rows = order.items
     .map(
       (it, idx) => `
@@ -2156,8 +2034,8 @@ function _paintInvoiceHtml(order, mode) {
               : ""
           }
         </td>
-        <td class="num">${fmtMoney(it.unit_price)}</td>
-        <td class="num"><strong>${fmtMoney(it.subtotal)}</strong></td>
+        <td class="num">${useShortMoney ? fmtDots(it.unit_price) : fmtMoney(it.unit_price)}</td>
+        <td class="num"><strong>${useShortMoney ? fmtDots(it.subtotal) : fmtMoney(it.subtotal)}</strong></td>
       </tr>
     `
     )
@@ -2184,7 +2062,7 @@ function _paintInvoiceHtml(order, mode) {
     </div>
     ${
       bank
-        ? `<div style="margin-bottom:12px;padding:9px 12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;font-size:13.5px;line-height:1.5;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        ? `<div style="margin-bottom:10px;padding:8px 10px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;font-size:13px;line-height:1.45;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
              <span>🏦 <strong>Thông tin chuyển khoản (${esc(bank.typeLabel)}):</strong>
              ${esc(bank.bankShort)} · STK <strong>${esc(bank.accountNo)}</strong> · Chủ TK: <strong>${esc(bank.accountName)}</strong></span>
              <button type="button" class="btn btn-primary btn-xs no-print" onclick="openBankQrModal('${esc(bank.key)}', ${Number(qrAmt) || 0}, '${esc("Thanh toan " + order.code)}')">🔍 Hiện mã QR</button>
@@ -2194,7 +2072,7 @@ function _paintInvoiceHtml(order, mode) {
     <table>
       <thead>
         <tr>
-          <th style="width:36px;">#</th>
+          <th style="width:28px;">#</th>
           <th>Tên thuốc &amp; Cách dùng</th>
           <th class="num">SL</th>
           <th class="num">Đơn giá</th>
@@ -2208,9 +2086,9 @@ function _paintInvoiceHtml(order, mode) {
       ${order.discount_amount > 0 ? `<div>Giảm giá / Đổi điểm: -${fmtMoney(order.discount_amount)}</div>` : ""}
       <div class="inv-grand-total">Tổng thanh toán: ${fmtMoney(order.total_amount)}</div>
       ${Number(order.debt_amount) > 0 ? `<div style="color:#b45309;margin-top:4px;">Đã trả: ${fmtMoney(order.paid_amount)} · <strong>Còn nợ: ${fmtMoney(order.debt_amount)}</strong></div>` : ""}
-      ${order.points_earned > 0 ? `<div class="muted" style="font-size:13.5px;">Điểm tích lũy cộng thêm: +${order.points_earned} điểm</div>` : ""}
+      ${order.points_earned > 0 ? `<div class="muted" style="font-size:13px;">Điểm tích lũy cộng thêm: +${order.points_earned} điểm</div>` : ""}
     </div>
-    ${order.note ? `<div style="margin-top:12px;padding:10px 12px;background:#f8fafc;border-radius:6px;font-size:14px;line-height:1.5;">📝 Ghi chú: ${esc(order.note)}</div>` : ""}
+    ${order.note ? `<div style="margin-top:10px;padding:8px 10px;background:#f8fafc;border-radius:6px;font-size:13.5px;line-height:1.45;">📝 Ghi chú: ${esc(order.note)}</div>` : ""}
     <div class="inv-footer">
       ${esc(cfg.receipt_footer)} · Zalo tư vấn: <strong>${esc(cfg.hotline)}</strong>
     </div>
@@ -2219,7 +2097,7 @@ function _paintInvoiceHtml(order, mode) {
 
 function renderInvoiceModal(order) {
   state.currentPrintOrder = order;
-  document.getElementById("modal-print-title").textContent = "🧾 Phiếu tính tiền & Hướng dẫn sử dụng thuốc";
+  document.getElementById("modal-print-title").textContent = "🧾 Hóa đơn bán lẻ & Hướng dẫn sử dụng thuốc";
   const mode = _getPreferredPaperSize();
   const sel = document.getElementById("inv-paper-size");
   if (sel) sel.value = mode;
