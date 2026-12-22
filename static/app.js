@@ -240,7 +240,17 @@ async function downloadFile(url) {
   }
 }
 
+const PRINT_MODAL_IDS = ["modal-invoice", "modal-import-detail", "modal-barcode"];
+
 function openModal(id) {
+  if (PRINT_MODAL_IDS.includes(id)) {
+    PRINT_MODAL_IDS.forEach((otherId) => {
+      if (otherId !== id) {
+        const other = document.getElementById(otherId);
+        if (other) other.hidden = true;
+      }
+    });
+  }
   document.getElementById(id).hidden = false;
 }
 
@@ -1688,6 +1698,245 @@ function onInvoicePaperSizeChange() {
   const area = document.getElementById("invoice-print-area");
   if (!area) return;
   area.classList.toggle("paper-k80", mode === "k80");
+}
+
+let _printBusy = false;
+
+function printAreaInIframe(areaId, docTitle, opts = {}) {
+  const srcEl = document.getElementById(areaId);
+  if (!srcEl) return;
+  if (_printBusy) return;
+  _printBusy = true;
+  setTimeout(() => {
+    _printBusy = false;
+  }, 800);
+
+  const clone = srcEl.cloneNode(true);
+  clone.querySelectorAll(".no-print").forEach((el) => el.remove());
+
+  const oldFrame = document.getElementById("thomcare-print-frame");
+  if (oldFrame) oldFrame.remove();
+
+  const iframe = document.createElement("iframe");
+  iframe.id = "thomcare-print-frame";
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.cssText =
+    "position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;";
+  document.body.appendChild(iframe);
+
+  const mode = opts.mode || "a4";
+  const pageRule =
+    mode === "k80"
+      ? "@page { size: 80mm auto; margin: 2mm 3mm; }"
+      : mode === "barcode"
+      ? "@page { size: auto; margin: 6mm; }"
+      : "@page { size: auto; margin: 8mm; }";
+
+  const printCss = `
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    ${pageRule}
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #fff;
+      color: #000;
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    }
+    .invoice-paper {
+      width: 100%;
+      color: #000;
+      font-size: 12.5pt;
+      line-height: 1.5;
+    }
+    .invoice-paper.paper-k80 {
+      width: 72mm;
+      max-width: 100%;
+      margin: 0 auto;
+      font-size: 11pt;
+      line-height: 1.42;
+    }
+    .inv-head {
+      text-align: center;
+      border-bottom: 1.2pt dashed #000;
+      padding-bottom: 8pt;
+      margin-bottom: 10pt;
+    }
+    .inv-head h2 {
+      margin: 0 0 3pt;
+      font-size: 19pt;
+      font-weight: 800;
+      color: #000;
+      line-height: 1.25;
+    }
+    .paper-k80 .inv-head h2 { font-size: 14.5pt; }
+    .inv-meta-line {
+      font-size: 11.5pt;
+      line-height: 1.45;
+      color: #111;
+    }
+    .paper-k80 .inv-meta-line { font-size: 10pt; }
+    .inv-title {
+      margin-top: 6pt;
+      font-size: 15pt;
+      font-weight: 800;
+      color: #000;
+    }
+    .paper-k80 .inv-title { font-size: 12pt; }
+    .inv-info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4pt 14pt;
+      margin-bottom: 10pt;
+      font-size: 12pt;
+      line-height: 1.5;
+    }
+    .paper-k80 .inv-info-grid {
+      grid-template-columns: 1fr;
+      gap: 2pt;
+      font-size: 10.5pt;
+    }
+    .inv-info-grid > div { min-width: 0; word-break: break-word; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 4pt;
+      table-layout: auto;
+    }
+    th {
+      font-size: 11.5pt;
+      font-weight: 700;
+      padding: 6pt 5pt;
+      text-align: left;
+      color: #000;
+      background: #f1f5f9;
+      border-top: 1.2pt solid #000;
+      border-bottom: 1.5pt solid #000;
+      white-space: normal;
+    }
+    td {
+      font-size: 12pt;
+      padding: 6pt 5pt;
+      line-height: 1.42;
+      vertical-align: top;
+      border-bottom: 0.75pt solid #94a3b8;
+      word-break: break-word;
+      color: #000;
+    }
+    .paper-k80 th { font-size: 10pt; padding: 4pt 2.5pt; }
+    .paper-k80 td { font-size: 10.5pt; padding: 4.5pt 2.5pt; }
+    th.num, td.num {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    .inv-med-name {
+      font-size: 13pt;
+      font-weight: 700;
+      color: #000;
+      line-height: 1.35;
+    }
+    .paper-k80 .inv-med-name { font-size: 11.5pt; }
+    .inv-med-sub {
+      font-size: 11pt;
+      line-height: 1.35;
+      color: #111;
+      margin-top: 2pt;
+    }
+    .paper-k80 .inv-med-sub { font-size: 9.8pt; }
+    .inv-totals {
+      margin-top: 10pt;
+      text-align: right;
+      font-size: 12.5pt;
+      line-height: 1.65;
+      color: #000;
+    }
+    .paper-k80 .inv-totals { font-size: 11pt; }
+    .inv-grand-total {
+      font-size: 16pt;
+      font-weight: 800;
+      color: #000;
+      margin-top: 3pt;
+    }
+    .paper-k80 .inv-grand-total { font-size: 13.5pt; }
+    .inv-footer {
+      text-align: center;
+      margin-top: 12pt;
+      padding-top: 8pt;
+      border-top: 1pt dashed #000;
+      font-size: 11pt;
+      line-height: 1.45;
+      color: #111;
+    }
+    .paper-k80 .inv-footer { font-size: 9.8pt; }
+    .badge {
+      display: inline-block;
+      padding: 1pt 5pt;
+      border: 0.75pt solid #000;
+      border-radius: 3pt;
+      font-size: 9.5pt;
+      font-weight: 700;
+    }
+    code { font-family: Consolas, monospace; font-size: 10.5pt; }
+    .barcode-sheet {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4mm;
+      width: 100%;
+    }
+    .barcode-sheet.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .barcode-sticker {
+      border: 1pt solid #000;
+      border-radius: 3pt;
+      padding: 3.5mm;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2pt;
+      break-inside: avoid;
+      page-break-inside: avoid;
+      background: #fff;
+    }
+    .barcode-sticker .st-brand { font-size: 9.5pt; font-weight: 700; color: #000; line-height: 1.3; }
+    .barcode-sticker .st-name { font-size: 11.5pt; font-weight: 700; color: #000; line-height: 1.3; word-break: break-word; }
+    .barcode-sticker .st-svg-wrap { width: 100%; display: flex; justify-content: center; margin: 2pt 0; }
+    .barcode-sticker .st-code { font-family: monospace; font-size: 10pt; letter-spacing: 1pt; color: #000; }
+    .barcode-sticker .st-meta { font-size: 12pt; font-weight: 800; color: #000; }
+    .barcode-sticker .st-lot { font-size: 9.5pt; color: #111; }
+  `;
+
+  const doc = iframe.contentWindow.document;
+  doc.open();
+  doc.write(
+    `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>${esc(docTitle)}</title><style>${printCss}</style></head><body class="mode-${esc(mode)}"></body></html>`
+  );
+  doc.close();
+  doc.body.appendChild(clone);
+
+  const trigger = () => {
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } catch (e) {
+      toast("Không mở được hộp thoại in, đang thử in trực tiếp...", "error");
+      window.print();
+    }
+  };
+  requestAnimationFrame(() => setTimeout(trigger, 80));
+}
+
+function printInvoiceModal() {
+  const mode = document.getElementById("inv-paper-size")?.value === "k80" ? "k80" : "a4";
+  printAreaInIframe("invoice-print-area", "Hóa đơn bán lẻ - ThơmCare", { mode });
+}
+
+function printImportDetailModal() {
+  printAreaInIframe("import-detail-body", "Phiếu nhập kho - ThơmCare", { mode: "a4" });
+}
+
+function printBarcodeModal() {
+  printAreaInIframe("barcode-print-area", "Tem mã vạch - ThơmCare", { mode: "barcode" });
 }
 
 function renderInvoiceModal(order) {

@@ -1173,8 +1173,14 @@ tr:hover td { background: #f8fafc; }
 .invoice-paper.paper-k80 {
   max-width: 340px;
   margin: 0 auto;
-  padding: 14px 12px;
+  padding: 14px 10px;
   font-size: 13.5px;
+}
+.invoice-paper.paper-k80 th,
+.invoice-paper.paper-k80 td {
+  padding: 6px 4px;
+  white-space: normal;
+  font-size: 13px;
 }
 .inv-head {
   text-align: center;
@@ -1227,7 +1233,7 @@ tr:hover td { background: #f8fafc; }
   color: #0f172a;
   border-top: 1px solid #cbd5e1;
   border-bottom: 2px solid #94a3b8;
-  white-space: nowrap;
+  white-space: normal;
 }
 .invoice-paper td {
   font-size: 14.5px;
@@ -1366,7 +1372,7 @@ tr:hover td { background: #f8fafc; }
   word-break: break-word;
 }
 
-@page { margin: 10mm; }
+@page { margin: 8mm; }
 
 @media print {
   .app-shell,
@@ -1378,8 +1384,10 @@ tr:hover td { background: #f8fafc; }
   }
   body {
     background: #fff !important;
+    color: #000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    font-size: 12.5pt !important;
   }
   .modal-backdrop:not([hidden]) {
     position: static !important;
@@ -1399,7 +1407,26 @@ tr:hover td { background: #f8fafc; }
   }
   .invoice-paper {
     border: none !important;
-    padding: 4px !important;
+    padding: 0 !important;
+    color: #000 !important;
+    font-size: 12.5pt !important;
+    line-height: 1.5 !important;
+  }
+  .invoice-paper .inv-head h2 {
+    font-size: 20pt !important;
+    color: #000 !important;
+  }
+  .invoice-paper .inv-head .inv-title {
+    font-size: 15pt !important;
+    color: #000 !important;
+  }
+  .invoice-paper .inv-med-name {
+    font-size: 13pt !important;
+    color: #000 !important;
+  }
+  .invoice-paper .inv-grand-total {
+    font-size: 16pt !important;
+    color: #000 !important;
   }
   .invoice-paper tr {
     break-inside: avoid;
@@ -1409,6 +1436,6 @@ tr:hover td { background: #f8fafc; }
     background: #fff !important;
     border: none !important;
     padding: 0 !important;
-    gap: 12px !important;
+    gap: 10px !important;
   }
 }

@@ -2690,8 +2690,8 @@
       </div>
       <div id="invoice-print-area" class="invoice-paper"></div>
       <div class="modal-footer no-print">
-        <button class="btn btn-secondary" onclick="closeModal('modal-invoice')">Đóng</button>
-        <button class="btn btn-primary" onclick="window.print()">🖨️ In hóa đơn</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-invoice')">Đóng</button>
+        <button type="button" class="btn btn-primary" onclick="printInvoiceModal()">🖨️ In hóa đơn</button>
       </div>
     </div>
   </div>
@@ -2699,14 +2699,14 @@
   <!-- MODAL: IMPORT DETAIL -->
   <div class="modal-backdrop" id="modal-import-detail" hidden>
     <div class="modal modal-invoice-wide">
-      <div class="modal-header no-print">
+      <div class="modal-header no-print" style="gap:10px;flex-wrap:wrap;">
         <h3>📦 Chi tiết phiếu nhập kho</h3>
-        <button class="modal-close" onclick="closeModal('modal-import-detail')">✕</button>
+        <button type="button" class="modal-close" onclick="closeModal('modal-import-detail')">✕</button>
       </div>
       <div id="import-detail-body" class="invoice-paper"></div>
       <div class="modal-footer no-print">
-        <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ In phiếu nhập</button>
-        <button class="btn btn-secondary" onclick="closeModal('modal-import-detail')">Đóng</button>
+        <button type="button" class="btn btn-primary" onclick="printImportDetailModal()">🖨️ In phiếu nhập</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-import-detail')">Đóng</button>
       </div>
     </div>
   </div>
@@ -2757,7 +2757,7 @@
       <div class="modal-footer no-print">
         <button type="button" class="btn btn-secondary" onclick="closeModal('modal-barcode')">Đóng</button>
         <button type="button" class="btn btn-emerald" onclick="saveBarcodePrices()">💾 Lưu giá bán mới</button>
-        <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ In tem mã vạch (<span id="bc-total-count">0</span> tem)</button>
+        <button type="button" class="btn btn-primary" onclick="printBarcodeModal()">🖨️ In tem mã vạch (<span id="bc-total-count">0</span> tem)</button>
       </div>
     </div>
   </div>

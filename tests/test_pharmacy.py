@@ -1954,6 +1954,23 @@ class PharmacySystemTests(unittest.TestCase):
         self.assertNotIn("Giá nhập (VNĐ)", staff_rows[0])
         self.assertNotIn("Trị giá tồn vốn (VNĐ)", staff_rows[0])
 
+    def test_38_static_print_pipeline_and_no_cache(self) -> None:
+        for path in ("/", "/app.js", "/styles.css"):
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}") as resp:
+                self.assertEqual(resp.status, 200)
+                cc = resp.headers.get("Cache-Control", "")
+                self.assertIn("no-store", cc)
+                body = resp.read().decode("utf-8")
+            if path == "/":
+                self.assertIn("printInvoiceModal()", body)
+                self.assertIn("printImportDetailModal()", body)
+                self.assertIn("printBarcodeModal()", body)
+                self.assertNotIn('onclick="window.print()"', body)
+            elif path == "/app.js":
+                self.assertIn("function printAreaInIframe(", body)
+                self.assertIn("thomcare-print-frame", body)
+                self.assertIn("PRINT_MODAL_IDS", body)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

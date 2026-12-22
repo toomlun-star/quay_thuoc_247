@@ -70,10 +70,21 @@ class PharmacyRequestHandler(BaseHTTPRequestHandler):
         if not user.get("permissions", {}).get(perm_key):
             raise PermissionError(msg)
 
-    def _send_bytes(self, data: bytes, content_type: str, filename: str | None = None) -> None:
+    def _send_bytes(
+        self,
+        data: bytes,
+        content_type: str,
+        filename: str | None = None,
+        cache_control: str | None = None,
+    ) -> None:
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
+        if cache_control:
+            self.send_header("Cache-Control", cache_control)
+            if "no-store" in cache_control:
+                self.send_header("Pragma", "no-cache")
+                self.send_header("Expires", "0")
         if filename:
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.end_headers()
@@ -95,7 +106,9 @@ class PharmacyRequestHandler(BaseHTTPRequestHandler):
         ctype, _ = mimetypes.guess_type(full_path)
         with open(full_path, "rb") as f:
             data = f.read()
-        self._send_bytes(data, f"{ctype or 'application/octet-stream'}; charset=utf-8")
+        is_image = clean_path.replace("\\", "/").startswith("images/")
+        cache_hdr = "public, max-age=86400" if is_image else "no-store, no-cache, must-revalidate"
+        self._send_bytes(data, f"{ctype or 'application/octet-stream'}; charset=utf-8", cache_control=cache_hdr)
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
