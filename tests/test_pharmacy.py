@@ -1981,9 +1981,12 @@ class PharmacySystemTests(unittest.TestCase):
                 self.assertIn("saveInvoiceItemDosage", body)
                 self.assertIn("inv-item-top-row", body)
                 self.assertIn("inv-item-val-row", body)
+                self.assertIn("function setCartQty(", body)
+                self.assertIn("qty-input", body)
             if path == "/":
                 self.assertIn('option value="k80" selected', body)
                 self.assertIn('id="pos-dosage-datalist"', body)
+                self.assertIn('id="inv-show-dosage-print"', body)
 
     def test_39_update_sale_order_dosage_and_medicine_default(self) -> None:
         _, meds = self._req("/api/medicines")
