@@ -1664,7 +1664,10 @@ def create_sale_order(conn: sqlite3.Connection, data: dict[str, Any], *, max_dis
             unit_price = float(
                 it.get("unit_price") if it.get("unit_price") is not None else default_unit_price
             )
-            dosage = (it.get("dosage_instruction") or med["dosage_guide"] or "").strip()
+            if "dosage_instruction" in it:
+                dosage = str(it.get("dosage_instruction") or "").strip()
+            else:
+                dosage = str(med["dosage_guide"] or "").strip()
 
             # FEFO: pick valid (not expired) batches ordered by nearest expiry_date first
             valid_batches = conn.execute(
