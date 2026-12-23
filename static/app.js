@@ -1294,13 +1294,23 @@ const DOSAGE_PRESETS = [
 function updateCartDosage(idx, val) {
   if (!state.cart[idx]) return;
   state.cart[idx].dosage_instruction = val;
+  const trimmed = String(val || "").trim();
   const saveWrap = document.getElementById(`pos-save-dosage-wrap-${idx}`);
   if (saveWrap) {
     const medObj = state.medicines.find((x) => x.id === state.cart[idx].medicine_id);
-    const trimmed = String(val || "").trim();
     const curDefault = String(medObj?.dosage_guide || "").trim();
     saveWrap.hidden = !trimmed || trimmed === curDefault;
   }
+  const clearWrap = document.getElementById(`pos-clear-dosage-wrap-${idx}`);
+  if (clearWrap) clearWrap.hidden = !trimmed;
+}
+
+function clearCartRowDosage(idx) {
+  if (!state.cart[idx]) return;
+  state.cart[idx].dosage_instruction = "";
+  const inp = document.getElementById(`pos-dosage-inp-${idx}`);
+  if (inp) inp.value = "";
+  updateCartDosage(idx, "");
 }
 
 function pickCartDosagePreset(idx, val) {
@@ -1634,6 +1644,9 @@ function renderCart() {
                                     </select>
                                     <span id="pos-save-dosage-wrap-${idx}" ${showSaveDosage ? "" : "hidden"}>
                                       <button type="button" class="pos-save-price-btn" onclick="saveCartRowDosageGuide(${idx})" title="Lưu thành liều dùng mặc định cho thuốc này">💾 Lưu liều</button>
+                                    </span>
+                                    <span id="pos-clear-dosage-wrap-${idx}" ${curDosage ? "" : "hidden"}>
+                                      <button type="button" class="btn btn-danger btn-xs" onclick="clearCartRowDosage(${idx})" title="Bỏ liều dùng cho sản phẩm này trong đơn">✕ Bỏ liều</button>
                                     </span>
                                   </div>`;
                         })()
@@ -2214,6 +2227,7 @@ function _paintInvoiceHtml(order, mode) {
               ${DOSAGE_PRESETS.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}
             </select>
             <button type="button" class="btn btn-primary btn-xs" onclick="saveInvoiceItemDosage(${order.id}, ${it.id})">💾 Lưu</button>
+            <button type="button" class="btn btn-danger btn-xs" onclick="saveInvoiceItemDosage(${order.id}, ${it.id}, '')" title="Xóa bỏ liều dùng khỏi dòng này trên bill">✕ Bỏ liều</button>
           </div>
         </td>
       </tr>

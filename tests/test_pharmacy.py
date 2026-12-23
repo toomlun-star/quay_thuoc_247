@@ -1983,6 +1983,7 @@ class PharmacySystemTests(unittest.TestCase):
                 self.assertIn("inv-item-val-row", body)
                 self.assertIn("function setCartQty(", body)
                 self.assertIn("qty-input", body)
+                self.assertIn("clearCartRowDosage", body)
             if path == "/":
                 self.assertIn('option value="k80" selected', body)
                 self.assertIn('id="pos-dosage-datalist"', body)
@@ -2013,6 +2014,17 @@ class PharmacySystemTests(unittest.TestCase):
         _, meds_after = self._req(f"/api/medicines?q={urllib.parse.quote(med['sku'])}")
         target = [m for m in meds_after if m["id"] == med["id"]][0]
         self.assertEqual(target["dosage_guide"], "Hòa tan 1 viên vào nước, uống cách nhau 4-6 giờ")
+
+        # Explicitly clearing dosage_instruction on POS should NOT fall back to med.dosage_guide
+        _, cleared_order = self._req(
+            "/api/sales",
+            method="POST",
+            body={
+                "items": [{"medicine_id": med["id"], "quantity": 1, "unit_price": med["default_sale_price"], "dosage_instruction": ""}],
+                "payment_method": "Tiền mặt",
+            },
+        )
+        self.assertEqual(cleared_order["items"][0]["dosage_instruction"], "")
 
     def test_40_leaflet_dosage_guide_inference_and_seed(self) -> None:
         import dosage_guides
