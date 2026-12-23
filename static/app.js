@@ -1135,7 +1135,7 @@ function addToCart(medId) {
 function updateCartQty(idx, delta) {
   const item = state.cart[idx];
   if (!item) return;
-  const next = item.quantity + delta;
+  const next = Math.round((item.quantity + delta) * 1000) / 1000;
   if (next <= 0) {
     state.cart.splice(idx, 1);
   } else {
@@ -1149,6 +1149,55 @@ function updateCartQty(idx, delta) {
     }
     item.quantity = next;
   }
+  renderCart();
+  renderPosOrderTabs();
+}
+
+function _parseCartQtyInput(rawVal) {
+  const norm = String(rawVal ?? "").trim().replace(",", ".");
+  const n = Number(norm);
+  return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : NaN;
+}
+
+function onCartQtyInput(idx, inputEl) {
+  const item = state.cart[idx];
+  if (!item || !inputEl) return;
+  const parsed = _parseCartQtyInput(inputEl.value);
+  if (!Number.isFinite(parsed) || parsed <= 0) return;
+  const factor = item.conversion_factor || 1;
+  const divisor = item.conversion_divisor || 1;
+  const otherBase = getCartBaseQtyForMed(item.medicine_id, idx);
+  if (otherBase + (parsed * factor) / divisor <= item.max_stock + 1e-4) {
+    item.quantity = parsed;
+    const subEl = document.getElementById(`pos-row-sub-${idx}`);
+    if (subEl) subEl.innerHTML = `<strong>${fmtDots(Math.round(item.quantity * item.unit_price))}</strong>`;
+    const baseSubEl = document.getElementById(`pos-row-base-${idx}`);
+    if (baseSubEl) baseSubEl.textContent = `= ${fmtNum((item.quantity * factor) / divisor)} ${item.base_unit}`;
+    const totalUnits = state.cart.reduce((s, x) => s + Number(x.quantity || 0), 0);
+    const cntEl = document.getElementById("pos-cart-count");
+    if (cntEl) cntEl.textContent = fmtNum(totalUnits);
+    updateCartTotals();
+    renderPosOrderTabs();
+  }
+}
+
+function setCartQty(idx, rawVal) {
+  const item = state.cart[idx];
+  if (!item) return;
+  let next = _parseCartQtyInput(rawVal);
+  if (!Number.isFinite(next) || next <= 0) {
+    next = 1;
+    toast("Số lượng bán phải lớn hơn 0 (bấm ✕ nếu muốn xóa thuốc).", "error");
+  }
+  const factor = item.conversion_factor || 1;
+  const divisor = item.conversion_divisor || 1;
+  const otherBase = getCartBaseQtyForMed(item.medicine_id, idx);
+  if (otherBase + (next * factor) / divisor > item.max_stock + 1e-4) {
+    const maxSaleQty = Math.max(0.01, Math.floor((((item.max_stock - otherBase) * divisor) / factor) * 100) / 100);
+    toast(`Tồn khả dụng chỉ còn ${fmtNum(item.max_stock)} ${item.base_unit} (tối đa ${fmtNum(maxSaleQty)} ${item.sale_unit}).`, "error");
+    next = maxSaleQty;
+  }
+  item.quantity = next;
   renderCart();
   renderPosOrderTabs();
 }
@@ -1621,12 +1670,17 @@ function renderCart() {
                 <td style="text-align:center;">
                   <div class="qty-stepper">
                     <button type="button" onclick="updateCartQty(${idx}, -1)">-</button>
-                    <span>${it.quantity}</span>
+                    <input type="text" inputmode="decimal" class="qty-input"
+                           value="${fmtNum(it.quantity)}"
+                           onfocus="this.select()"
+                           oninput="onCartQtyInput(${idx}, this)"
+                           onchange="setCartQty(${idx}, this.value)"
+                           aria-label="Số lượng bán" title="Bấm để gõ trực tiếp số lượng bán" />
                     <button type="button" onclick="updateCartQty(${idx}, 1)">+</button>
                   </div>
                   ${
                     factor > 1 || divisor > 1
-                      ? `<div class="muted" style="font-size:11px;margin-top:2px;">= ${fmtNum(baseUsed)} ${esc(it.base_unit)}</div>`
+                      ? `<div class="muted" id="pos-row-base-${idx}" style="font-size:11px;margin-top:2px;">= ${fmtNum(baseUsed)} ${esc(it.base_unit)}</div>`
                       : ""
                   }
                 </td>
@@ -2116,6 +2170,8 @@ async function saveInvoiceItemDosage(orderId, saleItemId, overrideVal = null) {
       if (mIdx >= 0) state.medicines[mIdx].dosage_guide = dosage;
     }
     state.currentPrintOrder = updatedOrder;
+    const showDosChk = document.getElementById("inv-show-dosage-print");
+    if (showDosChk && dosage) showDosChk.checked = true;
     const mode = _getPreferredPaperSize();
     _paintInvoiceHtml(updatedOrder, mode);
     toast(dosage ? "Đã lưu liều dùng lên bill & mặc định cho thuốc!" : "Đã xóa liều dùng trên dòng này.");
@@ -2132,24 +2188,23 @@ function _paintInvoiceHtml(order, mode) {
   if (!area) return;
   area.classList.toggle("paper-k80", mode === "k80");
 
-  const showBlankDosage = !!document.getElementById("inv-blank-dosage-line")?.checked;
+  const showDosageOnBill = !!document.getElementById("inv-show-dosage-print")?.checked;
   const useShortMoney = mode === "k80";
   const rows = order.items
     .map(
       (it, idx) => {
         const hasDosage = Boolean(String(it.dosage_instruction || "").trim());
-        const dosagePrintHtml = hasDosage
-          ? `<div class="inv-dosage-line">💊 <strong>Liều dùng:</strong> ${esc(it.dosage_instruction)} <button type="button" class="pos-quick-btn no-print" onclick="toggleInvoiceDosageEditor(${it.id})" title="Sửa liều dùng">✏️</button></div>`
-          : showBlankDosage
-          ? `<div class="inv-dosage-line">💊 <strong>Liều dùng:</strong> ......................................</div>`
-          : "";
+        const dosagePrintHtml =
+          showDosageOnBill && hasDosage
+            ? `<div class="inv-dosage-line">💊 <strong>Liều dùng:</strong> ${esc(it.dosage_instruction)} <button type="button" class="pos-quick-btn no-print" onclick="toggleInvoiceDosageEditor(${it.id})" title="Sửa liều dùng">✏️</button></div>`
+            : "";
         return `
       <tr class="inv-item-top-row">
         <td colspan="3">
           <div class="inv-med-name">${idx + 1}. ${esc(it.medicine_name)}</div>
           <div class="inv-med-sub">Lô: ${esc(it.batch_no)}${it.batch_expiry_date ? ` · HSD: ${_fmtDateVN(it.batch_expiry_date)}` : ""}</div>
           ${dosagePrintHtml}
-          <div class="inv-dosage-edit no-print" id="inv-dosage-edit-${it.id}" ${hasDosage ? "hidden" : ""}>
+          <div class="inv-dosage-edit no-print" id="inv-dosage-edit-${it.id}" ${showDosageOnBill && !hasDosage ? "" : "hidden"}>
             <input type="text" id="inv-dosage-inp-${it.id}" list="pos-dosage-datalist" class="input"
                    style="flex:1;min-width:120px;padding:3px 6px;font-size:11.5px;background:#fff;"
                    placeholder="💊 Nhập liều dùng in lên bill..." value="${esc(it.dosage_instruction || "")}" />
@@ -2236,6 +2291,8 @@ function _paintInvoiceHtml(order, mode) {
 function renderInvoiceModal(order) {
   state.currentPrintOrder = order;
   document.getElementById("modal-print-title").textContent = "🧾 Hóa đơn bán lẻ & Hướng dẫn sử dụng thuốc";
+  const showDosChk = document.getElementById("inv-show-dosage-print");
+  if (showDosChk) showDosChk.checked = false;
   const mode = _getPreferredPaperSize();
   const sel = document.getElementById("inv-paper-size");
   if (sel) sel.value = mode;

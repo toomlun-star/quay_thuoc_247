@@ -1093,8 +1093,21 @@ tr:hover td { background: #f8fafc; }
 .cart-line-top { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
 .cart-line-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .qty-stepper { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 7px; background: #fff; }
-.qty-stepper button { border: none; background: transparent; padding: 3px 9px; cursor: pointer; font-weight: 700; }
-.qty-stepper span { padding: 0 8px; font-weight: 700; font-size: 13px; }
+.qty-stepper button { border: none; background: transparent; padding: 4px 10px; cursor: pointer; font-weight: 700; font-size: 14.5px; }
+.qty-stepper button:hover { background: #f1f5f9; }
+.qty-stepper span { padding: 0 8px; font-weight: 700; font-size: 14px; }
+.qty-stepper .qty-input {
+  width: 56px;
+  border: none;
+  outline: none;
+  text-align: center;
+  font-weight: 700;
+  font-size: 14.5px;
+  color: var(--text);
+  background: transparent;
+  padding: 4px 2px;
+  font-variant-numeric: tabular-nums;
+}
 
 .checkout-panel { border-top: 1px solid var(--border); padding-top: 10px; }
 .checkout-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; font-size: 13.5px; }
